@@ -1520,3 +1520,41 @@ body.widget-dragging, body.widget-dragging * { cursor: grabbing !important; }
     .dp-cmenu-editor__tree { flex: 0 0 auto; max-height: 200px; }
     .dp-cmenu-editor__form { max-height: none; }
 }
+/* Электросчётчик */
+.widget-v-card--electricmeter .dp-em__header-icon { color: #f59e0b; }
+.dp-em__badges { display:flex; gap:4px; margin-left:auto; }
+.dp-em__badge { font-size:.65rem; font-weight:700; padding:1px 5px; border-radius:4px; background:rgba(245,158,11,.18); color:#fbbf24; letter-spacing:.03em; }
+.dp-em__body { display:flex; flex-direction:column; gap:8px; padding:6px 12px 10px; flex:1; min-height:0; }
+.dp-em__display { flex:1; min-height:0; background:linear-gradient(180deg,#1a2a1a 0%,#111a11 100%); border:1px solid rgba(120,180,120,.22); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; box-shadow:inset 0 1px 8px rgba(0,0,0,.35); overflow:hidden; }
+.dp-em__screen-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.dp-em__screen-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#86efac; }
+.dp-em__screen-sub { font-size:.68rem; color:rgba(134,239,172,.65); }
+.dp-em__reading { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-height:0; padding:0 6px; }
+.dp-em__unit { font-size:.9rem; font-weight:600; color:rgba(217,249,157,.75); white-space:nowrap; align-self:center; }
+/* Мощность: крупная текущая величина сверху, мощности фаз — компактной строкой. */
+.dp-em__power { flex:1; display:flex; flex-direction:column; justify-content:center; gap:2px; min-height:0; padding:0 6px; }
+.dp-em__power .dp-em__reading { flex:0 1 auto; padding:0; }
+.dp-em__phases { display:flex; justify-content:center; align-items:flex-end; gap:14px; flex-wrap:wrap; }
+.dp-em__phase { display:inline-flex; align-items:center; gap:4px; }
+.dp-em__phase-label { font-weight:700; line-height:1; color:rgba(134,239,172,.75); }
+/* Семисегментные цифры как на старых электронных часах: погасшие сегменты
+   остаются едва заметными, поэтому разряд всегда читается как знакоместо. */
+.dp-seg { display:inline-flex; align-items:center; justify-content:center; gap:calc(var(--seg-h) * .05); line-height:1; }
+.dp-seg__char { display:block; height:var(--seg-h); width:calc(var(--seg-h) * .64); overflow:visible; flex:0 0 auto; }
+.dp-seg__seg { stroke:rgba(163,230,53,.10); stroke-width:7; stroke-linecap:round; }
+.dp-seg__seg.is-on { stroke:#d9f99d; filter:drop-shadow(0 0 2px rgba(163,230,53,.55)); }
+.dp-seg__dot { flex:0 0 auto; align-self:flex-end; width:calc(var(--seg-h) * .15); height:calc(var(--seg-h) * .15); margin:0 calc(var(--seg-h) * .01) calc(var(--seg-h) * .09) 0; border-radius:50%; background:#d9f99d; box-shadow:0 0 6px rgba(163,230,53,.5); }
+.dp-em__grid { flex:1; display:flex; flex-direction:column; justify-content:center; gap:4px; min-height:0; overflow:auto; }
+.dp-em__row { display:flex; align-items:center; justify-content:space-between; gap:10px; font-family:'Roboto Mono','Consolas','Courier New',monospace; }
+.dp-em__row-label { font-size:.72rem; line-height:1; color:rgba(134,239,172,.75); font-weight:600; flex:0 0 auto; }
+.dp-em__row-value { display:inline-flex; align-items:center; justify-content:flex-end; gap:4px; color:#d9f99d; font-weight:600; text-align:right; min-width:0; }
+.dp-em__row-value small { font-size:.72rem; line-height:1; color:rgba(217,249,157,.7); font-weight:500; }
+.dp-em__footer { display:flex; align-items:center; gap:8px; }
+.dp-em__dots { display:flex; gap:4px; flex:1; min-width:0; flex-wrap:wrap; }
+.dp-em__dot { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.2); }
+.dp-em__dot.is-active { background:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.2); }
+.dp-em__auto { font-size:.68rem; color:rgba(255,255,255,.45); white-space:nowrap; display:flex; align-items:center; gap:4px; }
+.dp-em__btn { margin-left:auto; border:1px solid rgba(245,158,11,.35); background:rgba(245,158,11,.12); color:#fbbf24; border-radius:6px; padding:4px 10px; font-size:.72rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.dp-em__btn:hover { background:rgba(245,158,11,.2); }
+.dp-em__btn i { font-size:.7rem; }
+.dp-em__updated { font-size:.68rem; color:rgba(255,255,255,.35); text-align:center; }

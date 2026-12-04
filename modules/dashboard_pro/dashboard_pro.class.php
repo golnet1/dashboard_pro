@@ -3489,6 +3489,7 @@ function widgetUsageInfo($type)
             array('curtain', 'fas fa-warehouse', 'Gates / Blinds / Curtains', 'Open/close by percentage'),
             array('vacuum', 'fas fa-robot', 'Robot vacuum', 'Robot vacuum status and control'),
             array('kettle', 'fas fa-mug-hot', 'Electric kettle', 'Electric kettle temperature, modes and power'),
+            array('electricmeter', 'fas fa-bolt', 'Electricity meter', 'Meter'),
         );
     }
 

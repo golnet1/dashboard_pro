@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Электросчётчик — Dashboard Pro Справка</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="../css/help.css">
+</head>
+<body>
+<header class="help-header">
+    <i class="fas fa-book" style="font-size:1.4rem"></i>
+    <h1>Dashboard Pro <span class="subtitle">— справка и документация</span></h1>
+    <a href="../../index.html"><i class="fas fa-external-link-alt"></i> Открыть панель</a>
+</header>
+<div class="help-layout">
+    <aside class="help-side">
+        <div class="help-side__title">Разделы справки</div>
+        <nav>
+            <a href="../index.html"><i class="fas fa-home"></i> Обзор</a>
+            <a href="../panels.html"><i class="fas fa-th-large"></i> Панели</a>
+            <a href="../widgets.html" class="help-side__toggle" aria-expanded="false"><i class="fas fa-puzzle-piece"></i> Виджеты</a><div class="help-side__sub">
+                <a href="electricmeter.html" class="active">Электросчётчик</a>
+                <a href="vacuum.html">Робот-пылесос</a>
+                <a href="kettle.html">Электрочайник</a>
+                <a href="thermostat.html">Термостат</a>
+                <a href="rgb.html">RGB</a>
+            </div>
+            <a href="../editor.html"><i class="fas fa-edit"></i> Редактор виджетов</a>
+            <a href="../builder.html"><i class="fas fa-wand-magic-sparkles"></i> Конструктор</a>
+            <a href="../faq.html"><i class="fas fa-question-circle"></i> Частые вопросы</a>
+        </nav>
+    </aside>
+    <main class="help-main" id="top">
+        <p class="help-breadcrumb"><a href="../widgets.html"><i class="fas fa-arrow-left"></i> Виджеты</a></p>
+        <h2>Электросчётчик</h2>
+        <img class="help-thumb" src="../img/electricmeter.png" alt="Скриншот: Электросчётчик" width="320" height="320" loading="lazy">
+        <div class="help-card" id="electricmeter">
+            <div class="help-card__head"><h3>Электросчётчик</h3><span class="badge">electricmeter</span><a class="help-top" href="../widgets.html">↑ к списку виджетов</a></div>
+            <p>Цифровой счётчик с зелёным экраном: суммарный расход, тарифы, напряжение, ток, мощность и дополнительные параметры в одной карточке.</p>
+
+            <h4>Как работает</h4>
+            <p>По умолчанию на экране показывается суммарный расход электроэнергии в кВт·ч. Кнопка <b>«Показания»</b> переключает экраны по кругу: расход → тарифы (если тарифов больше одного) → напряжение → сила тока → частота → мощность → реактивная мощность → cos φ. Сколько экранов доступно, зависит от заполненных полей: экран появляется только тогда, когда заданы объект и свойство для его значений, поэтому пустые поля ничего не ломают и не показывают «—» без причины. Точки под экраном показывают, какой экран открыт сейчас, а нажатие на кнопку сразу переключает на следующий.</p>
+            <p>Поле <b>«Автопереключение, с»</b> задаёт интервал автоматической смены показаний в секундах. Если указано <code>0</code> (или поле пустое), экраны сами не переключаются — работают только кнопкой «Показания». Если указано число больше нуля, например <code>5</code>, каждое показание сменяется через 5 секунд. Ручное нажатие кнопки перезапускает отсчёт, а рядом с точками показывается значок часов с текущим интервалом.</p>
+            <p>Фазность выбирается в настройке: <b>1 фаза</b> — напряжение и ток задаются одной парой «объект/свойство»; <b>3 фазы</b> — для напряжения и тока появляются отдельные пары L1, L2 и L3, а на экране выводятся три строки. Количество тарифов: <b>1</b> — только суммарный расход; <b>2</b> — появляются поля T1 и T2 (день/ночь); <b>3</b> — добавляется T3. Суммарный расход задаётся отдельной парой и от числа тарифов не зависит.</p>
+            <p>Экран <b>«Мощность»</b> показывает текущую активную мощность (кВт) крупным числом, как остальные показания. Если при трёх фазах дополнительно заполнены L1/L2/L3, их мощности выводятся компактной строкой под крупным числом, чтобы основное значение оставалось читаемым при любом размере виджета. Реактивная мощность (квар), cos φ и частота выводятся отдельными экранами — <b>«Реактивная»</b>, <b>cos φ</b> и <b>«Частота»</b>, чтобы разные показания не смешивались. Все объекты и свойства выбираются из списков в редакторе: свойство доступно после выбора объекта, при смене объекта список свойств обновляется. Новый виджет создаётся с пустыми полями, значения задаёт пользователь.</p>
+            <p>Показания выводятся семисегментными цифрами, как на старых электронных часах: погасшие сегменты остаются едва заметными, а само число крупно и по центру экрана. Расход и тарифы показываются с двумя знаками после запятой, напряжение — с одним, ток и частота — с двумя, мощность — с тремя; разделитель — запятая. При изменении размера виджета цифры масштабируются пропорционально: чем больше карточка, тем крупнее показания.</p>
+            <p>Значения опрашиваются с сервера с периодом «Период обновления» (вкладка «Дополнительно», по умолчанию 10 секунд). Если значение не пришло или не является числом, вместо цифр выводится прочерк. Внизу карточки можно показывать время последнего обновления (чекбокс «Показывать время обновления»).</p>
+
+            <h4>Экраны показаний</h4>
+            <table>
+                <tr><th>Экран</th><th>Что показывает</th><th>Когда появляется</th></tr>
+                <tr><td>Расход</td><td>Суммарный расход, кВт·ч</td><td>Всегда (основной экран)</td></tr>
+                <tr><td>По тарифам</td><td>T1, T2 и T3, кВт·ч</td><td>Тарифов 2 или 3</td></tr>
+                <tr><td>Напряжение</td><td>В или L1/L2/L3, В</td><td>Задано напряжение</td></tr>
+                <tr><td>Сила тока</td><td>А или L1/L2/L3, А</td><td>Задан ток</td></tr>
+                <tr><td>Частота</td><td>Гц</td><td>Задана частота</td></tr>
+                <tr><td>Мощность</td><td>Текущая мощность крупным числом, кВт; при 3 фазах — строка L1/L2/L3</td><td>Задана мощность</td></tr>
+                <tr><td>Реактивная</td><td>Реактивная мощность, квар</td><td>Задана реактивная мощность</td></tr>
+                <tr><td>cos φ</td><td>Коэффициент мощности</td><td>Задан cos φ</td></tr>
+            </table>
+
+            <h4>Все поля</h4>
+            <h5>Основное <span class="badge">params</span></h5>
+            <table>
+                <tr><th>Поле</th><th>Ключ</th><th>По умолчанию</th></tr>
+                <tr><td>Название</td><td><code>title</code></td><td>—</td></tr>
+                <tr><td>Тип иконки / иконка / URL</td><td><code>icon_type</code>, <code>icon</code>, <code>icon_url</code></td><td><code>icon</code>, <code>fas fa-bolt</code></td></tr>
+                <tr><td>Фазность</td><td><code>phases</code></td><td><code>1</code></td></tr>
+                <tr><td>Количество тарифов</td><td><code>tariffs</code></td><td><code>1</code></td></tr>
+                <tr><td>Автопереключение, с</td><td><code>auto_cycle</code></td><td><code>0</code> (не переключать)</td></tr>
+                <tr><td>Объект и свойство расхода</td><td><code>object</code>, <code>property</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство тарифа T1</td><td><code>object_t1</code>, <code>property_t1</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство тарифа T2</td><td><code>object_t2</code>, <code>property_t2</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство тарифа T3</td><td><code>object_t3</code>, <code>property_t3</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство напряжения (1 фаза)</td><td><code>object_voltage</code>, <code>property_voltage</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство силы тока (1 фаза)</td><td><code>object_current</code>, <code>property_current</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство напряжения L1/L2/L3</td><td><code>object_voltage_l1</code>, <code>property_voltage_l1</code> и т.д.</td><td>не задано</td></tr>
+                <tr><td>Объект и свойство силы тока L1/L2/L3</td><td><code>object_current_l1</code>, <code>property_current_l1</code> и т.д.</td><td>не задано</td></tr>
+                <tr><td>Объект и свойство мощности</td><td><code>object_power</code>, <code>property_power</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство мощности L1/L2/L3</td><td><code>object_power_l1</code>, <code>property_power_l1</code> и т.д.</td><td>не задано</td></tr>
+                <tr><td>Объект и свойство частоты</td><td><code>object_freq</code>, <code>property_freq</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство cos φ</td><td><code>object_pf</code>, <code>property_pf</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство реактивной мощности</td><td><code>object_reactive</code>, <code>property_reactive</code></td><td>не задано</td></tr>
+            </table>
+            <h5>Дополнительно <span class="badge">advanced</span></h5>
+            <p>Период обновления, фон, цвет и чекбокс «Показывать время обновления» — общие для всех виджетов поля.</p>
+        </div>
+    </main>
+</div>
+</body>
+</html>
