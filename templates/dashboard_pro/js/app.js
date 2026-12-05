@@ -364,7 +364,14 @@ const widgetUsage = computed(() => {
         const iconCategorySearch = ref('');
         const iconPage = ref(1);
         const iconPageSize = 63;
-        const panelForm = ref({ title: '', iconType: 'icon', icon: 'fas fa-folder', iconObject: '', iconProperty: '', image: '', hideNav: false, hideHome: false, panelType: 'panel', parentGroup: 'root', dropdownNav: false, openOnClick: false, infoObject: '', infoProperty: '', infoPrefix: '', infoPostfix: '', background: false, circle: false, iconColor: 'default', showImageNav: false, individualSettings: false, showImageBg: false, bgSize: 'cover', verticalCompact: false });
+        const panelForm = ref({ title: '', iconType: 'icon', icon: 'fas fa-folder', iconObject: '', iconProperty: '', image: '', hideNav: false, hideHome: false, panelType: 'panel', parentGroup: 'root', dropdownNav: false, openOnClick: false, infoObject: '', infoProperty: '', infoPrefix: '', infoPostfix: '', infoDecimals: '', background: false, circle: false, iconColor: 'default', showImageNav: false, individualSettings: false, showImageBg: false, bgSize: 'cover', verticalCompact: false });
+        /* Значение панели или группы в левом меню (как температура у «Парилки»).
+           Ключ — «объект.свойство» в нижнем регистре: именно в таком виде его
+           присылает websocket, поэтому подпись обновляется на месте, без
+           перерисовки всего меню. */
+        const navInfoValues = reactive({});
+        const navInfoKeys = computed(() => navInfoPairs().map(x => x.key));
+        const navInfoKeySet = computed(() => new Set(navInfoKeys.value));
         const objects = ref([]);
         const scripts = ref([]);
         const iconProperties = ref([]);
@@ -2729,7 +2736,7 @@ function loadScript(src, version) {
            reached the panel. The token changes on every install, and the base follows the
            module, so a module update also refreshes the widgets. */
         const WIDGET_TOKEN_KEY = 'dp_widget_token';
-        const WIDGET_TOKEN_BASE = 371;
+        const WIDGET_TOKEN_BASE = 372;
         function widgetToken() {
             let token = 0;
             try { token = parseInt(localStorage.getItem(WIDGET_TOKEN_KEY) || '0', 10) || 0; } catch (e) { token = 0; }
@@ -4202,6 +4209,7 @@ if (f.key) {
                     infoProperty: p.infoProperty || '',
                     infoPrefix: p.infoPrefix || '',
                     infoPostfix: p.infoPostfix || '',
+                    infoDecimals: (p.infoDecimals === 0 || p.infoDecimals) ? String(p.infoDecimals) : '',
                     background: p.background || false,
                     circle: p.circle || false,
                     iconColor: p.iconColor || 'default',
@@ -4215,7 +4223,7 @@ if (f.key) {
                 /* Новая запись в меню по умолчанию - панель: группу в левое меню
                    обычно кладут осознанно, а пустую группу создают по кнопке
                    «Добавить» и сразу наполняют. Прежним default был 'group'. */
-                panelForm.value = { title: '', iconType: 'icon', icon: 'fas fa-folder', iconObject: '', iconProperty: '', image: '', hideNav: false, hideHome: false, panelType: 'panel', parentGroup: 'root', url: '', dropdownNav: false, openOnClick: false, infoObject: '', infoProperty: '', infoPrefix: '', infoPostfix: '', background: false, circle: false, iconColor: 'default', showImageNav: false, individualSettings: false, showImageBg: false, bgSize: 'cover', verticalCompact: false };
+                panelForm.value = { title: '', iconType: 'icon', icon: 'fas fa-folder', iconObject: '', iconProperty: '', image: '', hideNav: false, hideHome: false, panelType: 'panel', parentGroup: 'root', url: '', dropdownNav: false, openOnClick: false, infoObject: '', infoProperty: '', infoPrefix: '', infoPostfix: '', infoDecimals: '', background: false, circle: false, iconColor: 'default', showImageNav: false, individualSettings: false, showImageBg: false, bgSize: 'cover', verticalCompact: false };
             }
             iconProperties.value = [];
             infoProperties.value = [];
@@ -4263,6 +4271,63 @@ if (f.key) {
             if (!oid) { infoProperties.value = []; return; }
             const res = await dpAPI('properties?object_id=' + encodeURIComponent(oid));
             infoProperties.value = res.items || [];
+        }
+
+        /* Пары «объект.свойство» из настроек панелей. Одинаковые пары разных
+           панелей опрашиваются и подписываются один раз. */
+        function navInfoPairs() {
+            const seen = {};
+            const out = [];
+            panels.value.forEach(p => {
+                if (!p || !p.infoObject || !p.infoProperty) return;
+                const key = (p.infoObject + '.' + p.infoProperty).toLowerCase();
+                if (seen[key]) return;
+                seen[key] = true;
+                out.push({ key: key, object: p.infoObject, property: p.infoProperty });
+            });
+            return out;
+        }
+
+        /* Текст подписи в меню: значение свойства плюс префикс/постфикс из
+           настроек панели. infoDecimals задаёт число знаков после запятой,
+           пустое значение оставляет число как есть. */
+        function navInfoText(p) {
+            if (!p || !p.infoObject || !p.infoProperty) return '';
+            const key = (p.infoObject + '.' + p.infoProperty).toLowerCase();
+            if (!(key in navInfoValues)) return '';
+            const raw = navInfoValues[key];
+            if (raw === '' || raw === null || raw === undefined) return '';
+            let text;
+            const dec = p.infoDecimals;
+            if (dec !== '' && dec !== null && dec !== undefined && Number.isFinite(Number(dec))) {
+                const n = Number(raw);
+                text = Number.isFinite(n) ? n.toFixed(Math.max(0, Math.min(6, Number(dec)))) : String(raw);
+            } else if (raw && typeof raw === 'object') {
+                text = JSON.stringify(raw);
+            } else {
+                text = String(dpInfoDisplay(raw));
+            }
+            return (p.infoPrefix || '') + text + (p.infoPostfix || '');
+        }
+
+        /* Первичная загрузка и резервный HTTP-опрос. При живом websocket
+           значения приходят подпиской, поэтому сюда ходим только когда канал
+           опущен или молчит. force=true читает заведомо свежие значения. */
+        async function navInfoRefresh(force) {
+            const pairs = navInfoPairs();
+            if (!pairs.length) return;
+            await Promise.all(pairs.map(async pair => {
+                try {
+                    const res = await dpAPI(
+                        'getProperty?object=' + encodeURIComponent(pair.object) +
+                        '&property=' + encodeURIComponent(pair.property),
+                        force ? { fresh: true } : undefined
+                    );
+                    if (res && !res.error && res.value !== undefined) {
+                        navInfoValues[pair.key] = res.value;
+                    }
+                } catch (e) { /* значение появится следующим опросом */ }
+            }));
         }
 
         async function loadWidgetProperties() {
@@ -4321,7 +4386,7 @@ if (f.key) {
                 image: f.image, hideNav: f.hideNav, hideHome: f.hideHome,
                 panelType: f.panelType, parentGroup: f.parentGroup, url: panelUrl, dropdownNav: f.dropdownNav, openOnClick: f.openOnClick,
                 infoObject: f.infoObject, infoProperty: f.infoProperty,
-                infoPrefix: f.infoPrefix, infoPostfix: f.infoPostfix,
+                infoPrefix: f.infoPrefix, infoPostfix: f.infoPostfix, infoDecimals: f.infoDecimals,
                 background: f.background, circle: f.circle, iconColor: f.iconColor,
                 showImageNav: f.showImageNav, individualSettings: f.individualSettings,
                 showImageBg: f.showImageBg, bgSize: f.bgSize, verticalCompact: f.verticalCompact
@@ -5220,6 +5285,9 @@ if (f.key) {
             wsPanelWidgets(currentPanel.value?.widgets, w => {
                 wsWidgetPropKeys(w).forEach(k => props.add(k));
             });
+            /* Значения в левом меню нужны для всех панелей, а не только для
+               открытой: подписываемся на них сразу. */
+            navInfoKeys.value.forEach(k => props.add(k));
             HEADER_STATUS_BUILTIN.forEach(b => props.add((b.key + '.stateTitle').toLowerCase()));
             (settings.value.headerStatusItems || []).forEach(it => {
                 if (it.source === 'object' && it.object) props.add((it.object + '.' + (it.property || 'status')).toLowerCase());
@@ -5348,6 +5416,7 @@ if (f.key) {
                                 if (!u || !u.PROPERTY) return;
                                 const key = String(u.PROPERTY).toLowerCase();
                                 window.__dpWsCache[key] = { seeded: true, value: u.VALUE, ts: Date.now() };
+                                if (navInfoKeySet.value.has(key)) navInfoValues[key] = u.VALUE;
                                 /* Виджетам, которые обновляют значение сами, отдаём
                                    событие: они возьмут свежее значение из кэша и
                                    перерисуют только цифру, без пересоздания карточки. */
@@ -5464,6 +5533,7 @@ if (f.key) {
             window.__dpWsCache = {};
             window.__dpKvCache = {};
             wsRemountWidgets();
+            navInfoRefresh(true);
             headerValueRefresh();
             headerSwitchRefresh();
             bgColorRefresh();
@@ -5654,6 +5724,20 @@ if (f.key) {
 
         watch(currentPanel, () => wsSubscribeProperties(), { deep: true });
 
+        /* Набор значений в меню поменялся (панель создали, удалили или ей
+           выбрали другое свойство) — перечитываем и переподписываемся. Панели
+           перезагружаются часто, поэтому сравниваем именно набор пар, а не
+           весь объект панелей. */
+        let navInfoSyncTimer = null;
+        watch(() => navInfoKeys.value.join('\u0001'), () => {
+            if (navInfoSyncTimer) clearTimeout(navInfoSyncTimer);
+            navInfoSyncTimer = setTimeout(() => {
+                navInfoSyncTimer = null;
+                navInfoRefresh(true);
+                wsSubscribeProperties();
+            }, 250);
+        });
+
 /* Выбор панели в меню возвращает к панелям, поэтому открытая в области ссылка
    закрывается - иначе панель была бы выбрана, но её не видно.
    Обновление данных той же панели (WebSocket PostProperty/UpdateData подменяют
@@ -5681,6 +5765,10 @@ onMounted(() => {
             setInterval(() => refreshHeaderStatus(), 5000);
             setTimeout(refreshHeaderStatus, 800);
             setInterval(() => { if (!wsConnected.value) checkNotifications(); }, 10000);
+            /* Резервный опрос значений меню: при живом канале не нужен. */
+            setInterval(() => {
+                if (!window.__dpNeedHttpPoll || window.__dpNeedHttpPoll()) navInfoRefresh();
+            }, 5000);
             initWebSocket();
         });
 
@@ -5730,7 +5818,7 @@ onMounted(() => {
             showIconPicker, iconTarget, iconSearch, iconCategory, iconCategorySearch, iconPage, iconCategories, filteredIconCategories, filteredIcons, totalPages, paginatedIcons, openIconPicker, selectIcon, iconPicked,
             showDirPicker, dirTarget, dirPickerPath, dirPickerItems, dirPickerUp, dirPickerLoading, dirPickerError, dirPickerPicked, openDirPicker, dirPickerGo, closeDirPicker, dirPickerOk,
             objects, iconProperties, infoProperties, widgetProperties, bgProperties, extraProperties, scripts, methodCache, loadObjects, loadScripts, loadIconProperties, loadInfoProperties, loadWidgetProperties, loadBgProperties, loadObjectMethods, widgetBgStyle, ownWidgetRadius,
-            isAdmin, toggleEditMode, wsConnected, wsTooltip, wsStatus, wsPulse, wsPress, wsBytesSent, wsBytesReceived, wsRev, user, userMenuOpen, sidebarMini, toggleSidebar, expandedGroups, childPanels, toggleGroup, forceRefresh, formatBytes,
+            isAdmin, toggleEditMode, wsConnected, wsTooltip, wsStatus, wsPulse, wsPress, wsBytesSent, wsBytesReceived, wsRev, user, userMenuOpen, sidebarMini, toggleSidebar, expandedGroups, childPanels, toggleGroup, forceRefresh, formatBytes, navInfoText,
             showNotifications, notifications, unreadCount, checkNotifications, markNotificationsRead, notifAvatarUrl, notifAvatarFallback,
             chatOpen, chatMessages, chatText, chatLoading, chatThinking, chatMessageIsMine, chatAvatar, chatAvatarError, loadChat, sendChat, sendChatText, toggleChat, formatTime, chatSurfaceMount, chatSurfaceUnmount, chatSurfaceVisible,
             widgetList, widgetUsage, exportWidgetZip, setWidgetEnabled, copyWidgetDef, deleteWidgetDef, pickWidgetZip, widgetName,

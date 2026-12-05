@@ -132,6 +132,12 @@ a.user-menu__item { text-decoration: none; color: inherit; }
 .panel-item.active { background: var(--primary); color: #fff; }
 .panel-item i { width: 28px; text-align: center; font-size: 24px; color: rgba(255,255,255,.75); }
 .panel-item__img { width: 28px; height: 28px; border-radius: 4px; background-size: cover; background-position: center; flex-shrink: 0; }
+.panel-item__title { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Значение объекта/свойства в меню: компактная подпись справа от названия,
+   как температура у «Парилки». Не растягивает панель: длинный текст
+   обрезается, цифры выровнены по разрядам. */
+.panel-item__value { flex: 0 1 auto; min-width: 0; max-width: 45%; padding: .22rem .45rem; border-radius: 999px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: .72rem; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.panel-item.active .panel-item__value { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.22); }
 .panel-item__iconwrap { position: relative; display: inline-flex; }
 .panel-item--bg .panel-item__iconwrap i,
 .panel-item--bg .panel-item__img { background: rgba(255,255,255,.12); padding: 6px; border-radius: 4px; width: auto; height: auto; }

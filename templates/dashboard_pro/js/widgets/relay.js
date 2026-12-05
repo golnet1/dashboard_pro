@@ -37,19 +37,20 @@ const RelayWidget = {
             { key: 'pos_info', label: 'field_info_postfix', type: 'text', row: 'info_affix' },
             { key: 'background', label: 'field_icon_bg', type: 'checkbox', row: 'icon_hl' },
             { key: 'round', label: 'field_icon_round', type: 'checkbox', row: 'icon_hl' },
+            { key: 'active_color', label: 'field_active_color', type: 'color', row: 'active_row', default: '#1976d2' },
             { key: 'view_history', label: 'field_view_history', type: 'switch', row: 'hist_row', default: false },
             { key: 'history_color', label: 'field_history_color', type: 'color', row: 'hist_row', showIf: { view_history: true } },
         ],
     },
-    defaults: { icon: 'fas fa-power-off', icon_type: 'icon', background: false, round: false, height: 90, view_history: false, history_color: '#1976d2' },
+    defaults: { icon: 'fas fa-power-off', icon_type: 'icon', background: false, round: false, height: 90, active_color: '#1976d2', view_history: false, history_color: '#1976d2' },
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" @click="onHistClick">
             <div class="widget-v-card__header">
-                <i v-if="widget.icon" class="widget-v-card__icon" :class="[widget.icon, iconHlClass]" style="display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;padding:0"></i>
+                <i v-if="widget.icon" class="widget-v-card__icon" :class="[widget.icon, iconHlClass]" :style="iconActiveStyle" style="display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;padding:0"></i>
                 <div class="widget-v-card__title">{{ widget.title || t('widget_relay') }}</div>
                 <div class="widget-v-card__spacer"></div>
                 <div class="v-input--switch" :class="{ 'input--is-checked': isOn }" :style="aliveDisabled ? 'opacity:.4;pointer-events:none' : ''" @click.stop="toggle">
-                    <div class="v-input--switch__track"><div class="v-input--switch__thumb"></div></div>
+                    <div class="v-input--switch__track" :style="switchTrackStyle"><div class="v-input--switch__thumb" :style="switchThumbStyle"></div></div>
                 </div>
             </div>
             <div v-if="widget.object_info" class="widget-v-card__info" style="height:30px;box-sizing:border-box;display:flex;align-items:center;padding:0 12px;white-space:nowrap;overflow:hidden">
@@ -87,6 +88,21 @@ const RelayWidget = {
             if (!this.widget.background || !this.isOn) return '';
             return this.widget.round ? 'widget-v-card__icon--hl widget-v-card__icon--hl--round' : 'widget-v-card__icon--hl';
         },
+        activeColor() {
+            return (this.widget.active_color || '').trim();
+        },
+        iconActiveStyle() {
+            if (!this.widget.background || !this.isOn || !this.activeColor) return {};
+            return { backgroundColor: this.colorWithAlpha(this.activeColor, 0.5) };
+        },
+        switchTrackStyle() {
+            if (!this.isOn || !this.activeColor) return {};
+            return { backgroundColor: this.colorWithAlpha(this.activeColor, 0.5) };
+        },
+        switchThumbStyle() {
+            if (!this.isOn || !this.activeColor) return {};
+            return { backgroundColor: this.activeColor };
+        },
         cardStyle() {
             const s = {};
             if (this.widget.color) s.backgroundColor = this.widget.color;
@@ -94,6 +110,23 @@ const RelayWidget = {
         }
     },
     methods: {
+        colorWithAlpha(color, alpha) {
+            const c = String(color || '').trim();
+            if (!c) return '';
+            let hex = c;
+            if (/^#[0-9a-f]{3}$/i.test(hex)) {
+                hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+            }
+            if (/^#[0-9a-f]{6}$/i.test(hex)) {
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+            }
+            const m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+            if (m) return 'rgba(' + m[1] + ',' + m[2] + ',' + m[3] + ',' + alpha + ')';
+            return c;
+        },
         uiState() {
             const id = this.widget && this.widget.id;
             if (!id) return null;
