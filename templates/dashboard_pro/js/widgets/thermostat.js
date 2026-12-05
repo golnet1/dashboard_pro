@@ -34,6 +34,7 @@ const ThermostatWidget = {
             { key: 'bg_image', label: 'field_image_url', type: 'text', row: 'bg_row', showIf: { bg_mode: 'image' } },
             { key: 'bg_object', label: 'field_bg_object', type: 'object', row: 'bg_row', showIf: { bg_mode: 'property' } },
             { key: 'bg_property', label: 'field_bg_property', type: 'property', row: 'bg_row', showIf: { bg_mode: 'property' } },
+            { key: 'active_color', label: 'field_active_color', type: 'color', row: 'active_row', default: '#1976d2' },
             { key: 'object_alive', label: 'field_alive_flag', type: 'object', row: 'alive_row' },
             { key: 'property_alive', label: 'field_alive_property', type: 'property', row: 'alive_row' },
             { key: 'alive_timeout', label: 'field_alive_timeout', type: 'number', step: 1 },
@@ -43,15 +44,15 @@ const ThermostatWidget = {
             { key: 'history_color', label: 'field_history_color', type: 'color', row: 'hist_row', showIf: { view_history: true } },
         ],
     },
-    defaults: { icon: 'fas fa-thermometer-half', icon_type: 'icon', min: 5, max: 35, background: false, round: false, height: 140, view_history: false, history_color: '#1976d2' },
+    defaults: { icon: 'fas fa-thermometer-half', icon_type: 'icon', min: 5, max: 35, background: false, round: false, height: 140, active_color: '#1976d2', view_history: false, history_color: '#1976d2' },
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--disabled': aliveDisabled, 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" style="display:flex;flex-direction:column" @click="onHistClick">
             <div class="widget-v-card__header">
-                <i v-if="widget.icon" class="widget-v-card__icon" :class="[widget.icon, iconHlClass]" style="display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;padding:0"></i>
+                <i v-if="widget.icon" class="widget-v-card__icon" :class="[widget.icon, iconHlClass]" :style="iconActiveStyle" style="display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;padding:0"></i>
                 <div class="widget-v-card__title">{{ widget.title || t('widget_thermostat') }}</div>
                 <div class="widget-v-card__spacer"></div>
                 <div class="v-input--switch" :class="{ 'input--is-checked': isOn }" :style="aliveDisabled ? 'opacity:.4;pointer-events:none' : ''" @click.stop="toggle">
-                    <div class="v-input--switch__track"><div class="v-input--switch__thumb"></div></div>
+                    <div class="v-input--switch__track" :style="switchTrackStyle"><div class="v-input--switch__thumb" :style="switchThumbStyle"></div></div>
                 </div>
             </div>
             <div class="widget-v-card__body" style="padding:8px 12px 12px;display:flex;flex-direction:column;align-items:center;gap:8px">
@@ -82,6 +83,21 @@ const ThermostatWidget = {
             if (!this.widget.background || !this.isOn) return '';
             return this.widget.round ? 'widget-v-card__icon--hl widget-v-card__icon--hl--round' : 'widget-v-card__icon--hl';
         },
+        activeColor() {
+            return (this.widget.active_color || '').trim();
+        },
+        iconActiveStyle() {
+            if (!this.widget.background || !this.isOn || !this.activeColor) return {};
+            return { backgroundColor: this.colorWithAlpha(this.activeColor, 0.5) };
+        },
+        switchTrackStyle() {
+            if (!this.isOn || !this.activeColor) return {};
+            return { backgroundColor: this.colorWithAlpha(this.activeColor, 0.5) };
+        },
+        switchThumbStyle() {
+            if (!this.isOn || !this.activeColor) return {};
+            return { backgroundColor: this.activeColor };
+        },
         cardStyle() {
             const s = {};
             if (this.widget.color) s.backgroundColor = this.widget.color;
@@ -101,6 +117,23 @@ const ThermostatWidget = {
         if (this.availTimer) clearInterval(this.availTimer);
     },
     methods: {
+        colorWithAlpha(color, alpha) {
+            const c = String(color || '').trim();
+            if (!c) return '';
+            let hex = c;
+            if (/^#[0-9a-f]{3}$/i.test(hex)) {
+                hex = '#' + hex[1] + hex[1] + hex[2] + hex[2] + hex[3] + hex[3];
+            }
+            if (/^#[0-9a-f]{6}$/i.test(hex)) {
+                const r = parseInt(hex.slice(1, 3), 16);
+                const g = parseInt(hex.slice(3, 5), 16);
+                const b = parseInt(hex.slice(5, 7), 16);
+                return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+            }
+            const m = c.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i);
+            if (m) return 'rgba(' + m[1] + ',' + m[2] + ',' + m[3] + ',' + alpha + ')';
+            return c;
+        },
         /* история — по текущей температуре; если её нет, по заданной */
         histSource() {
             if (this.widget.object_current) return { object: this.widget.object_current, property: this.widget.property_current || '' };
