@@ -2003,6 +2003,21 @@ function headerPanelSave() {
             });
         }
 
+        /* The row-level "clear" button resets every field of the row. It makes sense
+           next to text, select and colour picks, but a row made only of switches and
+           checkboxes has nothing to empty: a checkbox is switched, not cleared. A
+           colour that appears only while a switch from the same row is on belongs to
+           that switch, so it must not bring the button back. */
+        function rowClearVisible(row) {
+            if (!row || !row.row || row.row === 'pre_pos') return false;
+            const visible = row.fields.filter(fieldVisible);
+            if (!visible.length) return false;
+            const isToggle = f => f.type === 'checkbox' || f.type === 'switch';
+            const gatedByToggle = f => !!f.showIf && Object.keys(f.showIf).every(k => row.fields.some(rf => rf.key === k && isToggle(rf)));
+            if (visible.some(f => f.type === 'icon_picker') && editWidgetForm.value && editWidgetForm.value.icon_type === 'icon') return false;
+            return visible.some(f => !isToggle(f) && !gatedByToggle(f));
+        }
+
         /* the object a property is read from. A method carries its own object in the same
            value, so it needs no pair - every other property lives in a named field. */
         function objectKeyOfField(key) {
@@ -2736,7 +2751,7 @@ function loadScript(src, version) {
            reached the panel. The token changes on every install, and the base follows the
            module, so a module update also refreshes the widgets. */
         const WIDGET_TOKEN_KEY = 'dp_widget_token';
-        const WIDGET_TOKEN_BASE = 372;
+        const WIDGET_TOKEN_BASE = 373;
         function widgetToken() {
             let token = 0;
             try { token = parseInt(localStorage.getItem(WIDGET_TOKEN_KEY) || '0', 10) || 0; } catch (e) { token = 0; }
@@ -5778,7 +5793,7 @@ onMounted(() => {
             showHeaderStatusEditor, hsForm, hsProperties, hsEditIdx, openHeaderStatusEditor, loadHsProperties, clearHsObject, editHeaderStatusItem, saveHeaderStatusItem, removeHeaderStatusItem, hsMapArr, headerStatusImages: HEADER_STATUS_IMAGES,
             panels, currentPanel, selectPanel, selectHomePanel, goHome, loading, editMode,
             showAddWidget, widgetSearch, filteredDefs, plusTooltip, addPlusButton,
-            widgetTypeComponent, addWidget, openWidgetHelp, getWidgetFields, getWidgetRows, getWidgetTabs, getFieldOptions, isFieldPropertyDisabled, fieldOptionLabel, fieldVisible, g2rCameraOptions, loadGo2rtcCameras,
+            widgetTypeComponent, addWidget, openWidgetHelp, getWidgetFields, getWidgetRows, getWidgetTabs, getFieldOptions, isFieldPropertyDisabled, fieldOptionLabel, fieldVisible, rowClearVisible, g2rCameraOptions, loadGo2rtcCameras,
             getMethodObj, getMethodName, setMethodField, itemLabel, objectKeyOfField,
             editWidgetForm, editWidgetIsNew, widgetTab, widgetTabPos, editWidget, saveEditWidget, removeWidget,
         builderModel, builderReady, builderBusy, builderTitles, builderTypes, builderTarget, builderTargets,
