@@ -3490,6 +3490,7 @@ function widgetUsageInfo($type)
             array('vacuum', 'fas fa-robot', 'Robot vacuum', 'Robot vacuum status and control'),
             array('kettle', 'fas fa-mug-hot', 'Electric kettle', 'Electric kettle temperature, modes and power'),
             array('electricmeter', 'fas fa-bolt', 'Electricity meter', 'Meter'),
+            array('boiler', 'fas fa-fire', 'Boiler', 'Heating boiler control'),
         );
     }
 

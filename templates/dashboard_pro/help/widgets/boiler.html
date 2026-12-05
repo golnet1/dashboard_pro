@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Бойлер — Dashboard Pro Справка</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="../css/help.css">
+</head>
+<body>
+<header class="help-header">
+    <i class="fas fa-book" style="font-size:1.4rem"></i>
+    <h1>Dashboard Pro <span class="subtitle">— справка и документация</span></h1>
+    <a href="../../index.html"><i class="fas fa-external-link-alt"></i> Открыть панель</a>
+</header>
+<div class="help-layout">
+    <aside class="help-side">
+        <div class="help-side__title">Разделы справки</div>
+        <nav>
+            <a href="../index.html"><i class="fas fa-home"></i> Обзор</a>
+            <a href="../panels.html"><i class="fas fa-th-large"></i> Панели</a>
+            <a href="../widgets.html" class="help-side__toggle" aria-expanded="false"><i class="fas fa-puzzle-piece"></i> Виджеты</a><div class="help-side__sub">
+                <a href="electricmeter.html">Электросчётчик</a>
+                <a href="boiler.html" class="active">Бойлер</a>
+                <a href="vacuum.html">Робот-пылесос</a>
+                <a href="kettle.html">Электрочайник</a>
+                <a href="thermostat.html">Термостат</a>
+                <a href="rgb.html">RGB</a>
+            </div>
+            <a href="../editor.html"><i class="fas fa-edit"></i> Редактор виджетов</a>
+            <a href="../builder.html"><i class="fas fa-wand-magic-sparkles"></i> Конструктор</a>
+            <a href="../faq.html"><i class="fas fa-question-circle"></i> Частые вопросы</a>
+        </nav>
+    </aside>
+    <main class="help-main" id="top">
+        <p class="help-breadcrumb"><a href="../widgets.html"><i class="fas fa-arrow-left"></i> Виджеты</a></p>
+        <h2>Бойлер</h2>
+        <img class="help-thumb" src="../img/boiler.png" alt="Скриншот: Бойлер" width="320" height="360" loading="lazy">
+        <div class="help-card" id="boiler">
+            <div class="help-card__head"><h3>Бойлер</h3><span class="badge">boiler</span><a class="help-top" href="../widgets.html">↑ к списку виджетов</a></div>
+            <p>Котёл отопления с янтарным экраном: температура в помещении, уставки помещения и ГВС, теплоноситель, давление, потребляемая мощность — и управление котлом в одной карточке.</p>
+
+            <h4>Как работает</h4>
+            <p>Каждое показание выводится на отдельном экране. Кнопка <b>«Показания»</b> переключает их по кругу, как у электросчётчика: температура в помещении → заданная температура помещения → температура теплоносителя → температура котла ГВС → заданная температура ГВС → давление → потребляемая мощность. Экран появляется только тогда, когда для него заданы объект и свойство, поэтому пустые поля не показывают «—» без причины. Точки под экраном показывают, какой экран открыт, а нажатие на кнопку сразу переключает на следующий.</p>
+            <p>Поле <b>«Автопереключение, с»</b> задаёт интервал автоматической смены экранов в секундах. Если указано <code>0</code> (или поле пустое), экраны сами не переключаются — работают только кнопкой «Показания». Если указано число больше нуля, например <code>5</code>, экран сменяется через 5 секунд; рядом с точками показывается значок часов с текущим интервалом, а ручное нажатие перезапускает отсчёт.</p>
+            <p>Значения выводятся семисегментными цифрами, как на старых электронных часах: погасшие сегменты остаются едва заметными, а число крупно и по центру экрана. Температуры показываются с одним знаком после запятой, давление — с двумя. При изменении размера виджета цифры масштабируются пропорционально: чем больше карточка, тем крупнее показания, а кнопки управления не выдавливают число с экрана.</p>
+
+            <h4>Управление котлом</h4>
+            <p>Кнопка питания в шапке и на панели управления включает и выключает котёл. Состояние задаётся парой «объект/свойство» со значениями <b>«Значение включения»</b> и <b>«Значение выключения»</b> (по умолчанию <code>1</code> и <code>0</code>), поэтому подходит и реле, и свойство режима котла. Если вместо свойства удобнее методы, задайте метод переключения либо отдельные методы включения и выключения — виджет вызовет их через API Majordomo.</p>
+            <p>Переключатель <b>ГВС</b> — отдельная пара «объект/свойство» со своими значениями включения и выключения (по умолчанию <code>1</code> и <code>0</code>). Он показывается только при заполненных полях и не зависит от кнопки питания. Так можно управлять горячей водой на котлах, где питание постоянно включено, а ГВС переключается отдельным свойством.</p>
+            <p>Режимы обогрева задаются на отдельной вкладке <b>«Режимы»</b> строками «значение» и «подпись». Подписи <code>bl_mode_*</code> переводятся, а активный режим подсвечивается. Значение режима <code>off</code> в список кнопок не попадает — выключение выполняется кнопкой питания. Если список пуст, кнопки режимов не показываются.</p>
+            <p>Доступность котла задаётся парой «объект/свойство», например <code>stout_boiler.alive</code>, и таймаутом опроса. Пока признак равен <code>0</code> или свойство не читается, в шапке показывается «Нет связи», экран приглушается, а кнопки управления блокируются. Отдельная пара «объект/свойство» для IP-адреса выводится внизу карточки и служит подсказкой, к какому адресу подключён котёл; она не влияет на доступность.</p>
+            <p>Сообщение котла — тоже отдельная пара «объект/свойство» (например, <code>stout_boiler.Err_str</code>). Если она задана, под экраном появляется строка с текущим сообщением или ошибкой котла. Длинный текст обрезается многоточием, полный виден во всплывающей подсказке.</p>
+            <p>Кнопка <b>«Настройки»</b> открывает отдельное окно с параметрами котла. Каждый параметр — необязательная пара «объект/свойство» на вкладке <b>«Параметры котла»</b>: заполненные пары показываются в окне, пустые скрыты. Так можно вывести только те настройки, которые есть у конкретного котла.</p>
+            <p>На вкладке <b>«Параметры котла»</b> задаются: уставка теплоносителя, уличная зависимость, максимальная мощность днём и ночью, время режимов «день» и «ночь», антилегионелла (вкл/выкл, температура, день недели, час включения), максимальная температура теплоносителя, выбег насоса и мощность ГВС. В окне «Настройки» значения показываются списками и числами; изменения записываются в выбранные свойства, а модуль <code>stout_plus</code> отправляет их на котёл.</p>
+            <p>Уставки температуры меняются кнопками <b>−</b> и <b>+</b>: отдельно для помещения и для горячей воды. Шаг задаётся полями <b>«Шаг помещения»</b> (по умолчанию <code>0.5</code>) и <b>«Шаг ГВС»</b> (по умолчанию <code>1</code>), а пределы — полями «Минимум» и «Максимум». Текущее заданное значение записывается в свойство уставки, поэтому изменение сразу видно и в других виджетах, и в системе.</p>
+            <p>Если ГВС выключен, заданная температура ГВС сохраняется в свойстве и не пропадает при обновлении. Когда ГВС включат, сохранённая уставка автоматически отправится на котёл. Пока уставки ещё нет, кнопки <b>−</b> и <b>+</b> начинают с <code>55 °C</code> (или с минимума, если он выше).</p>
+            <p>Значения опрашиваются с сервера с периодом «Период обновления» (вкладка «Дополнительно», по умолчанию 10 секунд). Если значение не пришло или не является числом, вместо цифр выводится прочерк. Внизу карточки можно показывать время последнего обновления (чекбокс «Показывать время обновления»).</p>
+
+            <h4>Экраны показаний</h4>
+            <table>
+                <tr><th>Экран</th><th>Что показывает</th><th>Когда появляется</th></tr>
+                <tr><td>В помещении</td><td>Текущая температура в помещении, °C</td><td>Задана текущая температура помещения</td></tr>
+                <tr><td>Задано в помещении</td><td>Заданная температура помещения, °C</td><td>Задана уставка помещения</td></tr>
+                <tr><td>Теплоноситель</td><td>Температура теплоносителя, °C</td><td>Задана температура теплоносителя</td></tr>
+                <tr><td>Котёл ГВС</td><td>Температура котла горячей воды, °C</td><td>Задана температура ГВС</td></tr>
+                <tr><td>Задано ГВС</td><td>Заданная температура горячей воды, °C</td><td>Задана уставка ГВС</td></tr>
+                <tr><td>Давление</td><td>Давление теплоносителя, бар</td><td>Задано давление</td></tr>
+                <tr><td>Потребляемая мощность</td><td>Текущая мощность котла, кВт</td><td>Задана потребляемая мощность</td></tr>
+            </table>
+
+            <h4>Все поля</h4>
+            <h5>Основное <span class="badge">params</span></h5>
+            <table>
+                <tr><th>Поле</th><th>Ключ</th><th>По умолчанию</th></tr>
+                <tr><td>Название</td><td><code>title</code></td><td>—</td></tr>
+                <tr><td>Тип иконки / иконка / URL</td><td><code>icon_type</code>, <code>icon</code>, <code>icon_url</code></td><td><code>icon</code>, <code>fas fa-fire</code></td></tr>
+                <tr><td>Автопереключение, с</td><td><code>auto_cycle</code></td><td><code>0</code> (не переключать)</td></tr>
+                <tr><td>Объект и свойство температуры в помещении</td><td><code>object</code>, <code>property</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство заданной температуры помещения</td><td><code>object_room_target</code>, <code>property_room_target</code></td><td>не задано</td></tr>
+                <tr><td>Минимум / максимум / шаг помещения</td><td><code>room_min</code>, <code>room_max</code>, <code>room_step</code></td><td><code>5</code>, <code>35</code>, <code>0.5</code></td></tr>
+                <tr><td>Объект и свойство температуры теплоносителя</td><td><code>object_flow</code>, <code>property_flow</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство температуры ГВС</td><td><code>object_dhw</code>, <code>property_dhw</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство заданной температуры ГВС</td><td><code>object_dhw_target</code>, <code>property_dhw_target</code></td><td>не задано</td></tr>
+                <tr><td>Минимум / максимум / шаг ГВС</td><td><code>dhw_min</code>, <code>dhw_max</code>, <code>dhw_step</code></td><td><code>35</code>, <code>65</code>, <code>1</code></td></tr>
+                <tr><td>Объект и свойство давления</td><td><code>object_pressure</code>, <code>property_pressure</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство потребляемой мощности</td><td><code>object_power</code>, <code>property_power</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство состояния котла</td><td><code>object_status</code>, <code>property_status</code></td><td>не задано</td></tr>
+                <tr><td>Значение включения / выключения</td><td><code>on_value</code>, <code>off_value</code></td><td><code>1</code>, <code>0</code></td></tr>
+                <tr><td>Метод переключения</td><td><code>object_switch</code></td><td>не задано</td></tr>
+                <tr><td>Методы включения и выключения</td><td><code>object_on</code>, <code>object_off</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство режима</td><td><code>object_mode</code>, <code>property_mode</code></td><td>не задано</td></tr>
+                <tr><td>Режимы</td><td><code>modes</code></td><td><code>0|bl_mode_heat,1|bl_mode_week,2|bl_mode_room,3|bl_mode_street,4|bl_mode_antifreeze</code></td></tr>
+                <tr><td>Объект и свойство недельного расписания</td><td><code>object_schedule</code>, <code>property_schedule</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство переключателя ГВС</td><td><code>object_dhw_switch</code>, <code>property_dhw_switch</code></td><td>не задано</td></tr>
+                <tr><td>Значение включения / выключения ГВС</td><td><code>dhw_on_value</code>, <code>dhw_off_value</code></td><td><code>1</code>, <code>0</code></td></tr>
+                <tr><td>Объект и свойство признака доступности</td><td><code>object_alive</code>, <code>property_alive</code></td><td>не задано</td></tr>
+                <tr><td>Таймаут опроса доступности, с</td><td><code>alive_timeout</code></td><td><code>10</code></td></tr>
+                <tr><td>Объект и свойство IP-адреса</td><td><code>object_ip</code>, <code>property_ip</code></td><td>не задано</td></tr>
+                <tr><td>Объект и свойство сообщения котла</td><td><code>object_message</code>, <code>property_message</code></td><td>не задано</td></tr>
+            </table>
+            <h5>Параметры котла <span class="badge">boiler</span></h5>
+            <p>Каждая строка — пара «объект/свойство». Незаполненные пары не выводятся в окне «Настройки».</p>
+            <table>
+                <tr><th>Параметр</th><th>Ключи объекта и свойства</th></tr>
+                <tr><td>Уставка теплоносителя</td><td><code>object_flow_set</code>, <code>property_flow_set</code></td></tr>
+                <tr><td>Уличная зависимость</td><td><code>object_dep</code>, <code>property_dep</code></td></tr>
+                <tr><td>Максимальная мощность, день</td><td><code>object_power_day</code>, <code>property_power_day</code></td></tr>
+                <tr><td>Максимальная мощность, ночь</td><td><code>object_power_night</code>, <code>property_power_night</code></td></tr>
+                <tr><td>Время режима «день»</td><td><code>object_day_time</code>, <code>property_day_time</code></td></tr>
+                <tr><td>Время режима «ночь»</td><td><code>object_night_time</code>, <code>property_night_time</code></td></tr>
+                <tr><td>Антилегионелла вкл/выкл</td><td><code>object_antil_on</code>, <code>property_antil_on</code></td></tr>
+                <tr><td>Температура антилегионеллы</td><td><code>object_antil_temp</code>, <code>property_antil_temp</code></td></tr>
+                <tr><td>День антилегионеллы</td><td><code>object_antil_day</code>, <code>property_antil_day</code></td></tr>
+                <tr><td>Час включения антилегионеллы</td><td><code>object_legionella_time</code>, <code>property_legionella_time</code></td></tr>
+                <tr><td>Макс. температура теплоносителя</td><td><code>object_max_flow</code>, <code>property_max_flow</code></td></tr>
+                <tr><td>Выбег насоса</td><td><code>object_pump_lag</code>, <code>property_pump_lag</code></td></tr>
+                <tr><td>Мощность ГВС</td><td><code>object_dhw_power</code>, <code>property_dhw_power</code></td></tr>
+            </table>
+            <h5>Дополнительно <span class="badge">advanced</span></h5>
+            <p>Период обновления, фон, цвет и чекбокс «Показывать время обновления» — общие для всех виджетов поля.</p>
+        </div>
+    </main>
+</div>
+</body>
+</html>

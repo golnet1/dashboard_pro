@@ -293,20 +293,30 @@ const ElectricMeterWidget = {
                     if (this.cfgPair('object_power_l3', 'property_power_l3')) phaseRows.push({ label: 'L3', value: this.readValue(this.widget.object_power_l3, this.widget.property_power_l3), unit: 'kW', digits: 3 });
                 }
                 const totalCfg = this.cfgPair('object_power', 'property_power');
-                if (totalCfg && phaseRows.length) {
+                const totalValue = totalCfg ? this.readValue(this.widget.object_power, this.widget.property_power) : undefined;
+                /* Если общая мощность не отдаётся (пусто или 0), а фазы есть —
+                   считаем текущую как сумму L1+L2+L3, чтобы экран не показывал 0. */
+                const phaseSum = phaseRows.reduce((sum, r) => {
+                    const n = Number(r.value);
+                    return sum + (Number.isFinite(n) ? n : 0);
+                }, 0);
+                const phaseHasPower = phaseRows.some(r => {
+                    const n = Number(r.value);
+                    return Number.isFinite(n) && Math.abs(n) > 0.000001;
+                });
+                const totalNum = Number(totalValue);
+                const totalEmpty = !Number.isFinite(totalNum) || Math.abs(totalNum) < 0.000001;
+                const currentValue = (totalEmpty && phaseHasPower) ? phaseSum : totalValue;
+                if (phaseRows.length) {
                     /* Текущая мощность — крупным числом, как остальные показания;
                        мощности фаз — компактной строкой под ним. */
                     list.push({
                         key: 'power', label: this.t('em_power'), type: 'power',
-                        value: this.readValue(this.widget.object_power, this.widget.property_power),
+                        value: currentValue,
                         unit: 'kW', digits: 3, rows: phaseRows
                     });
                 } else if (totalCfg) {
-                    list.push({ key: 'power', label: this.t('em_power'), type: 'single', value: this.readValue(this.widget.object_power, this.widget.property_power), unit: 'kW', digits: 3 });
-                } else if (phaseRows.length === 1) {
-                    list.push({ key: 'power', label: this.t('em_power'), type: 'single', value: phaseRows[0].value, unit: 'kW', digits: 3 });
-                } else if (phaseRows.length) {
-                    list.push({ key: 'power', label: this.t('em_power'), type: 'multi', rows: phaseRows });
+                    list.push({ key: 'power', label: this.t('em_power'), type: 'single', value: totalValue, unit: 'kW', digits: 3 });
                 }
             }
 

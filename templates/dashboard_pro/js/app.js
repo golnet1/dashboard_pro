@@ -89,7 +89,32 @@ const WS_OBJECT_FIELDS = [
     ['object_energy', 'property_energy'],
     ['object_power_kw', 'property_power_kw'],
     ['object_volume', 'property_volume'],
-    ['object_volume_last', 'property_volume_last']
+    ['object_volume_last', 'property_volume_last'],
+    /* Бойлер: показания и уставки лежат в собственных полях виджета. Без этих
+       пар они не попадают в подписку и обновляются только HTTP-опросом, хотя
+       сокет присылает их вместе с остальными свойствами котла. */
+    ['object_room_target', 'property_room_target'],
+    ['object_flow', 'property_flow'],
+    ['object_dhw', 'property_dhw'],
+    ['object_dhw_target', 'property_dhw_target'],
+    ['object_pressure', 'property_pressure'],
+    ['object_power', 'property_power'],
+    ['object_ip', 'property_ip'],
+    ['object_message', 'property_message'],
+    ['object_dhw_switch', 'property_dhw_switch'],
+    ['object_flow_set', 'property_flow_set'],
+    ['object_dep', 'property_dep'],
+    ['object_power_day', 'property_power_day'],
+    ['object_power_night', 'property_power_night'],
+    ['object_day_time', 'property_day_time'],
+    ['object_night_time', 'property_night_time'],
+    ['object_antil_on', 'property_antil_on'],
+    ['object_antil_temp', 'property_antil_temp'],
+    ['object_antil_day', 'property_antil_day'],
+    ['object_legionella_time', 'property_legionella_time'],
+    ['object_max_flow', 'property_max_flow'],
+    ['object_pump_lag', 'property_pump_lag'],
+    ['object_dhw_power', 'property_dhw_power']
 ];
 
         const INTERFACE_FONT_STACKS = {
@@ -108,8 +133,13 @@ function wsWidgetPropKeys(w) {
         const obj = w[o];
         const prop = w[p];
         if (!obj) continue;
-        keys.add(String(obj).toLowerCase());
+        /* Ключ всегда полный: «объект.свойство». Голое имя объекта оставлено
+           только для пар без свойства (оно означает «status»). Иначе приход
+           любого свойства объекта цеплял все виджеты, которые на нём висят,
+           и они пересоздавались все разом - на «Показателях» это и давало
+           заметное дёрганье панели раз в минуту. */
         if (prop) keys.add((obj + '.' + prop).toLowerCase());
+        else keys.add(String(obj).toLowerCase());
     }
     /* The colour of the background has the same object with the same property
        behind it as any other pair of the list, but an empty property means
@@ -121,8 +151,8 @@ function wsWidgetPropKeys(w) {
     if (Array.isArray(w.sensors)) {
         w.sensors.forEach(s => {
             if (s && s.object) {
-                keys.add(String(s.object).toLowerCase());
                 if (s.property) keys.add((s.object + '.' + s.property).toLowerCase());
+                else keys.add(String(s.object).toLowerCase());
             }
         });
     }
@@ -1943,7 +1973,7 @@ function headerPanelSave() {
                 }
             }
             tabs = tabs.filter(tab => {
-                if (tab.key === 'columns' || tab.key === 'widgets' || tab.key === 'graphs' || tab.key === 'colors' || tab.key === 'items' || tab.key === 'slides' || tab.key === 'statuses' || tab.key === 'template' || tab.key === 'vc_commands' || tab.key === 'vc_metrics') return true;
+                if (tab.key === 'columns' || tab.key === 'widgets' || tab.key === 'graphs' || tab.key === 'colors' || tab.key === 'items' || tab.key === 'modes' || tab.key === 'slides' || tab.key === 'statuses' || tab.key === 'template' || tab.key === 'vc_commands' || tab.key === 'vc_metrics') return true;
                 const fields = getWidgetFields(type, tab.fields || tab.key);
                 return fields.length > 0;
             });
@@ -2233,6 +2263,45 @@ function headerPanelSave() {
             const arr = selectItems.value;
             if (arr[idx]) arr[idx][key] = val;
             setSelectItems(arr);
+        }
+
+        // ---- Boiler widget modes editing (rows "value|label") ----
+        const boilerModes = computed(() => {
+            const raw = editWidgetForm.value?.modes;
+            return String(raw || '').split(',')
+                .map(part => part.trim())
+                .filter(Boolean)
+                .map(part => {
+                    const p = part.split('|');
+                    return { value: (p[0] || '').trim(), label: (p.slice(1).join('|') || '').trim() };
+                });
+        });
+        function setBoilerModes(arr) {
+            editWidgetForm.value.modes = arr
+                .map(m => String(m.value || '').trim() + '|' + String(m.label || '').trim())
+                .join(',');
+        }
+        function addBoilerMode() {
+            const arr = boilerModes.value;
+            arr.push({ value: '', label: '' });
+            setBoilerModes(arr);
+        }
+        function removeBoilerMode(idx) {
+            const arr = boilerModes.value;
+            arr.splice(idx, 1);
+            setBoilerModes(arr);
+        }
+        function setBoilerModeField(idx, key, val) {
+            const arr = boilerModes.value;
+            if (arr[idx]) arr[idx][key] = val;
+            setBoilerModes(arr);
+        }
+        function moveBoilerMode(idx, dir) {
+            const arr = boilerModes.value;
+            const to = idx + dir;
+            if (to < 0 || to >= arr.length) return;
+            arr.splice(to, 0, arr.splice(idx, 1)[0]);
+            setBoilerModes(arr);
         }
 
         // ---- Status widget statuses editing ----
@@ -2660,7 +2729,7 @@ function loadScript(src, version) {
            reached the panel. The token changes on every install, and the base follows the
            module, so a module update also refreshes the widgets. */
         const WIDGET_TOKEN_KEY = 'dp_widget_token';
-        const WIDGET_TOKEN_BASE = 361;
+        const WIDGET_TOKEN_BASE = 371;
         function widgetToken() {
             let token = 0;
             try { token = parseInt(localStorage.getItem(WIDGET_TOKEN_KEY) || '0', 10) || 0; } catch (e) { token = 0; }
@@ -5194,7 +5263,13 @@ if (f.key) {
         function wsRefreshWidgets(propKey) {
             const key = String(propKey).toLowerCase();
             const base = key.split('.')[0];
+            const defs = window.DpWidgets || {};
             wsPanelWidgets(currentPanel.value?.widgets, w => {
+                /* Виджет, который сам принимает значения по сокету, не
+                   пересоздаём: его компонент обновляет цифру на месте. Иначе
+                   каждое новое показание снимало бы и заново ставило карточку
+                   (с миганием, сбросом анимации и закрытием открытого окна). */
+                if (defs[w.type] && defs[w.type].wsInPlace) return;
                 const keys = wsWidgetPropKeys(w);
                 if (keys.has(key) || keys.has(base)) queueWsRemount(w.id);
             });
@@ -5273,6 +5348,12 @@ if (f.key) {
                                 if (!u || !u.PROPERTY) return;
                                 const key = String(u.PROPERTY).toLowerCase();
                                 window.__dpWsCache[key] = { seeded: true, value: u.VALUE, ts: Date.now() };
+                                /* Виджетам, которые обновляют значение сами, отдаём
+                                   событие: они возьмут свежее значение из кэша и
+                                   перерисуют только цифру, без пересоздания карточки. */
+                                try {
+                                    window.dispatchEvent(new CustomEvent('dp-ws-property', { detail: { key: key, value: u.VALUE } }));
+                                } catch (e) { /* останутся на обычном опросе */ }
                                 wsApplyHeaderStatus(key, u.VALUE);
                                 wsApplyHeaderValue(key, u.VALUE);
                                 wsApplyHeaderSwitch(key, u.VALUE);
@@ -5622,6 +5703,7 @@ onMounted(() => {
             seriesIdx, seriesList, setSeries, addSeries, removeSeries, setSeriesField, seriesProps, loadSeriesProps, seriesScaleOptions,
     slidesIdx, slidesList, addSlide, removeSlide, setSlideField, moveSlide,
             selectItems, addSelectItem, removeSelectItem, setSelectItemField,
+            boilerModes, addBoilerMode, removeBoilerMode, setBoilerModeField, moveBoilerMode,
             statusItems, addStatusItem, removeStatusItem, setStatusItemField, moveStatusItem, stMethodObj, stMethods, setStatusMethod,
             vacuumCommandsIdx, vacuumCommandsList, addVacuumCommand, removeVacuumCommand, setVacuumCommandField, moveVacuumCommand,
             vacuumMetricsIdx, vacuumMetricsList, addVacuumMetric, removeVacuumMetric, setVacuumMetricField, moveVacuumMetric,

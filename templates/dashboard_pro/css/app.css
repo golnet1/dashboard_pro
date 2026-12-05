@@ -1558,3 +1558,105 @@ body.widget-dragging, body.widget-dragging * { cursor: grabbing !important; }
 .dp-em__btn:hover { background:rgba(245,158,11,.2); }
 .dp-em__btn i { font-size:.7rem; }
 .dp-em__updated { font-size:.68rem; color:rgba(255,255,255,.35); text-align:center; }
+/* Бойлер */
+.widget-v-card--boiler .dp-bl__header-icon { color: #f59e0b; }
+.dp-bl__state { display:inline-flex; align-items:center; gap:5px; margin-left:auto; font-size:.68rem; font-weight:700; padding:2px 8px; border-radius:999px; letter-spacing:.03em; white-space:nowrap; }
+.dp-bl__state i { font-size:.66rem; }
+.dp-bl__state.is-on { background:rgba(245,158,11,.2); color:#fbbf24; box-shadow:0 0 0 1px rgba(245,158,11,.3) inset; }
+.dp-bl__state.is-off { background:rgba(255,255,255,.07); color:rgba(255,255,255,.5); }
+.dp-bl__state.is-offline { background:rgba(239,68,68,.18); color:#fca5a5; box-shadow:0 0 0 1px rgba(239,68,68,.3) inset; }
+.dp-bl__body { display:flex; flex-direction:column; gap:8px; padding:6px 12px 10px; flex:1; min-height:0; }
+.dp-bl__display { flex:1; min-height:0; background:linear-gradient(180deg,#2a1e0a 0%,#170f04 100%); border:1px solid rgba(245,158,11,.24); border-radius:8px; padding:10px 12px; display:flex; flex-direction:column; gap:8px; box-shadow:inset 0 1px 8px rgba(0,0,0,.4); overflow:hidden; }
+.dp-bl__screen-top { display:flex; align-items:baseline; justify-content:space-between; gap:8px; }
+.dp-bl__screen-label { font-size:.72rem; font-weight:700; text-transform:uppercase; letter-spacing:.08em; color:#fbbf24; }
+.dp-bl__reading { flex:1; display:flex; align-items:center; justify-content:center; gap:8px; min-height:0; padding:0 6px; }
+.dp-bl__unit { font-weight:600; color:rgba(253,230,138,.8); white-space:nowrap; align-self:center; }
+/* Цифры бойлера — янтарные, чтобы отличались от зелёного электросчётчика. */
+.widget-v-card--boiler .dp-seg__seg { stroke:rgba(245,158,11,.12); }
+.widget-v-card--boiler .dp-seg__seg.is-on { stroke:#fcd34d; filter:drop-shadow(0 0 2px rgba(245,158,11,.6)); }
+.widget-v-card--boiler .dp-seg__dot { background:#fcd34d; box-shadow:0 0 6px rgba(245,158,11,.55); }
+.dp-bl__footer { display:flex; align-items:center; gap:8px; }
+.dp-bl__dots { display:flex; gap:4px; flex:1; min-width:0; flex-wrap:wrap; }
+.dp-bl__dot { width:6px; height:6px; border-radius:50%; background:rgba(255,255,255,.2); }
+.dp-bl__dot.is-active { background:#f59e0b; box-shadow:0 0 0 2px rgba(245,158,11,.2); }
+.dp-bl__auto { font-size:.68rem; color:rgba(255,255,255,.45); white-space:nowrap; display:flex; align-items:center; gap:4px; }
+.dp-bl__next { margin-left:auto; border:1px solid rgba(245,158,11,.35); background:rgba(245,158,11,.12); color:#fbbf24; border-radius:6px; padding:4px 10px; font-size:.72rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; }
+.dp-bl__next:hover { background:rgba(245,158,11,.2); }
+.dp-bl__next i { font-size:.7rem; }
+.dp-bl__controls { display:flex; flex-direction:column; gap:6px; flex:0 0 auto; }
+.dp-bl__row { display:flex; align-items:center; gap:6px; min-width:0; }
+.dp-bl__row--temps { flex-wrap:wrap; }
+.dp-bl__power { flex:0 0 auto; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:rgba(255,255,255,.65); border-radius:6px; padding:5px 10px; font-size:.72rem; font-weight:700; cursor:pointer; display:inline-flex; align-items:center; gap:6px; white-space:nowrap; transition:background .15s,color .15s,border-color .15s; }
+.dp-bl__power i { font-size:.78rem; }
+.dp-bl__power.is-on { border-color:rgba(245,158,11,.45); background:rgba(245,158,11,.18); color:#fbbf24; }
+.dp-bl__power:hover:not(:disabled) { background:rgba(245,158,11,.22); color:#fde68a; }
+.dp-bl__power:disabled, .dp-bl__mode:disabled, .dp-bl__step:disabled { opacity:.45; cursor:not-allowed; }
+.dp-bl__modes { display:flex; gap:4px; flex:1; min-width:0; flex-wrap:wrap; justify-content:center; }
+.dp-bl__mode { border:1px solid rgba(255,255,255,.14); background:rgba(255,255,255,.05); color:rgba(255,255,255,.68); border-radius:6px; padding:4px 9px; font-size:.7rem; font-weight:600; cursor:pointer; white-space:nowrap; transition:background .15s,color .15s,border-color .15s; }
+.dp-bl__mode:hover:not(:disabled) { background:rgba(245,158,11,.16); color:#fde68a; }
+.dp-bl__mode.is-active { border-color:rgba(245,158,11,.55); background:rgba(245,158,11,.24); color:#fde68a; box-shadow:0 0 0 1px rgba(245,158,11,.2) inset; }
+.dp-bl__stepper { display:flex; align-items:center; gap:3px; flex:1 1 auto; min-width:0; border:1px solid rgba(255,255,255,.1); border-radius:7px; padding:2px 4px; background:rgba(0,0,0,.16); }
+.dp-bl__stepper-icon { display:inline-flex; align-items:center; justify-content:center; width:18px; color:rgba(253,230,138,.7); font-size:.72rem; flex:0 0 auto; }
+.dp-bl__step { flex:0 0 auto; width:24px; height:24px; border:1px solid rgba(245,158,11,.3); background:rgba(245,158,11,.1); color:#fbbf24; border-radius:5px; font-size:.9rem; font-weight:700; line-height:1; cursor:pointer; display:inline-flex; align-items:center; justify-content:center; }
+.dp-bl__step:hover:not(:disabled) { background:rgba(245,158,11,.24); }
+.dp-bl__step-value { flex:1 1 auto; text-align:center; font-family:'Roboto Mono','Consolas','Courier New',monospace; font-size:.85rem; font-weight:700; color:#fde68a; white-space:nowrap; min-width:34px; }
+.dp-bl__updated { font-size:.68rem; color:rgba(255,255,255,.35); text-align:center; display:flex; align-items:center; justify-content:center; gap:10px; flex-wrap:wrap; }
+.dp-bl__ip { display:inline-flex; align-items:center; gap:4px; color:rgba(255,255,255,.45); font-size:.66rem; }
+.dp-bl__ip i { font-size:.6rem; }
+.dp-bl__message { display:flex; align-items:center; gap:6px; min-width:0; padding:0 2px; font-size:.7rem; line-height:1.2; color:rgba(255,255,255,.7); }
+.dp-bl__message i { flex:0 0 auto; font-size:.66rem; color:#f59e0b; }
+.dp-bl__message span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.widget-v-card--boiler.is-offline .dp-bl__display { opacity:.5; filter:grayscale(.35); }
+.widget-v-card--boiler.is-offline .dp-bl__controls { opacity:.45; pointer-events:none; }
+.widget-v-card--boiler.is-offline .dp-bl__message { opacity:.5; }
+.dp-bl__row--actions { flex-wrap:wrap; }
+.dp-bl__row--actions .dp-bl__action { flex:1 1 0; min-width:0; justify-content:center; }
+.dp-bl__row--actions .dp-bl__action span { overflow:hidden; text-overflow:ellipsis; }
+.dp-bl__schedule-btn { border-color:rgba(245,158,11,.35); background:rgba(245,158,11,.12); color:#fbbf24; }
+.dp-bl__dhw.is-on { border-color:rgba(56,189,248,.5); background:rgba(56,189,248,.18); color:#7dd3fc; }
+/* Модальное окно недельного расписания бойлера */
+.bl-sched { width:min(780px,96vw); max-height:90vh; display:flex; flex-direction:column; gap:10px; padding:14px; border:1px solid rgba(245,158,11,.35); border-radius:12px; background:#1d160b; color:#f8fafc; box-shadow:0 18px 60px rgba(0,0,0,.65); }
+.bl-sched__head { display:flex; align-items:center; gap:10px; font-size:.95rem; font-weight:700; color:#fcd34d; }
+.bl-sched__title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bl-sched__x { flex:0 0 auto; border:0; background:rgba(255,255,255,.08); color:#cbd5e1; width:26px; height:26px; border-radius:50%; cursor:pointer; }
+.bl-sched__err { color:#fca5a5; font-size:.76rem; }
+.bl-sched__ok { color:#86efac; font-size:.76rem; }
+.bl-sched__wrap { overflow:auto; border:1px solid rgba(255,255,255,.08); border-radius:8px; }
+.bl-sched__table { border-collapse:collapse; width:100%; font-size:.74rem; }
+.bl-sched__table th { position:sticky; top:0; z-index:1; background:#2a1e0a; color:#fbbf24; font-weight:700; padding:6px 4px; text-align:center; white-space:nowrap; }
+.bl-sched__table td { padding:3px 4px; text-align:center; border-top:1px solid rgba(255,255,255,.06); }
+.bl-sched__num { color:rgba(255,255,255,.5); }
+.bl-sched__table input[type="number"] { width:48px; padding:3px 4px; border:1px solid rgba(255,255,255,.16); border-radius:5px; background:rgba(0,0,0,.35); color:#fde68a; text-align:center; font-size:.74rem; }
+.bl-sched__table input[type="checkbox"] { width:16px; height:16px; accent-color:#f59e0b; cursor:pointer; }
+.bl-sched__del { border:0; background:rgba(239,68,68,.16); color:#fca5a5; width:26px; height:24px; border-radius:5px; cursor:pointer; }
+.bl-sched__del:hover { background:rgba(239,68,68,.3); }
+.bl-sched__empty { color:rgba(255,255,255,.4); padding:14px !important; }
+.bl-sched__foot { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.bl-sched__add, .bl-sched__btn { border:1px solid rgba(245,158,11,.4); background:rgba(245,158,11,.12); color:#fbbf24; border-radius:7px; padding:7px 12px; font-size:.76rem; font-weight:600; cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+.bl-sched__add:hover, .bl-sched__btn:hover:not(:disabled) { background:rgba(245,158,11,.22); }
+.bl-sched__btn { border-color:rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:#cbd5e1; }
+.bl-sched__btn.is-primary { border-color:rgba(34,197,94,.5); background:rgba(34,197,94,.18); color:#86efac; }
+.bl-sched__btn.is-primary:hover:not(:disabled) { background:rgba(34,197,94,.28); }
+.bl-sched__btn:disabled { opacity:.5; cursor:not-allowed; }
+.dp-bl__settings-btn { border-color:rgba(148,163,184,.35); background:rgba(148,163,184,.12); color:#cbd5e1; }
+/* Модальное окно параметров котла */
+.bl-set { width:min(540px,96vw); max-height:90vh; display:flex; flex-direction:column; gap:10px; padding:14px; border:1px solid rgba(245,158,11,.35); border-radius:12px; background:#1d160b; color:#f8fafc; box-shadow:0 18px 60px rgba(0,0,0,.65); }
+.bl-set__head { display:flex; align-items:center; gap:10px; font-size:.95rem; font-weight:700; color:#fcd34d; }
+.bl-set__title { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.bl-set__x { flex:0 0 auto; border:0; background:rgba(255,255,255,.08); color:#cbd5e1; width:26px; height:26px; border-radius:50%; cursor:pointer; }
+.bl-set__err { color:#fca5a5; font-size:.76rem; }
+.bl-set__ok { color:#86efac; font-size:.76rem; }
+.bl-set__wrap { overflow:auto; border:1px solid rgba(255,255,255,.08); border-radius:8px; padding:8px; display:flex; flex-direction:column; gap:8px; }
+.bl-set__row { display:flex; align-items:center; gap:10px; }
+.bl-set__label { flex:0 0 46%; min-width:0; font-size:.78rem; color:#e2e8f0; }
+.bl-set__input, .bl-set__select { flex:1 1 0; min-width:0; padding:6px 8px; border:1px solid rgba(255,255,255,.16); border-radius:6px; background:rgba(0,0,0,.35); color:#fde68a; font-size:.8rem; }
+.bl-set__input:focus, .bl-set__select:focus { outline:none; border-color:rgba(245,158,11,.6); }
+.bl-set__empty { color:rgba(255,255,255,.4); padding:12px; text-align:center; font-size:.78rem; }
+.bl-set__foot { display:flex; align-items:center; gap:8px; }
+.bl-set__btn { border:1px solid rgba(245,158,11,.4); background:rgba(245,158,11,.12); color:#fbbf24; border-radius:7px; padding:7px 14px; font-size:.78rem; font-weight:600; cursor:pointer; }
+.bl-set__btn:hover:not(:disabled) { background:rgba(245,158,11,.22); }
+.bl-set__btn { border-color:rgba(255,255,255,.16); background:rgba(255,255,255,.06); color:#cbd5e1; }
+.bl-set__btn.is-primary { border-color:rgba(34,197,94,.5); background:rgba(34,197,94,.18); color:#86efac; }
+.bl-set__btn.is-primary:hover:not(:disabled) { background:rgba(34,197,94,.28); }
+.bl-set__btn:disabled { opacity:.5; cursor:not-allowed; }
+

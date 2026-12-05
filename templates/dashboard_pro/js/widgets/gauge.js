@@ -1,5 +1,8 @@
 const GaugeWidget = {
     props: ['widget'],
+    /* Значение по сокету обновляется на месте (см. wsListener): пересоздание
+       карточки на каждое показание давало заметное дёрганье всей панели. */
+    wsInPlace: true,
     tabs: [
         { key: 'main', label: 'tab_main', fields: 'params' },
         { key: 'colors', label: 'tab_colors' },
@@ -70,9 +73,19 @@ const GaugeWidget = {
         this.loadValue();
         let obj = this.widget.object_value || this.widget.object;
         if (obj) this.timer = setInterval(() => this.loadValue(), window.__dpPollInterval(this.widget, 5));
+        this.wsListener = (ev) => {
+            const d = ev && ev.detail;
+            if (!d || !d.key) return;
+            const o = this.widget.object_value || this.widget.object;
+            if (!o) return;
+            const p = this.widget.property;
+            if (String(d.key).toLowerCase() === (o + '.' + (p || 'status')).toLowerCase()) this.loadValue();
+        };
+        window.addEventListener('dp-ws-property', this.wsListener);
     },
     beforeUnmount() {
         if (this.timer) clearInterval(this.timer);
+        if (this.wsListener) { window.removeEventListener('dp-ws-property', this.wsListener); this.wsListener = null; }
     },
     computed: {
         /* The icon stands in front of the title: a Font Awesome class when the type

@@ -1,5 +1,8 @@
 const ValueWidget = {
     props: ['widget'],
+    /* Значение по сокету обновляется на месте (см. wsListener): пересоздание
+       карточки на каждое показание давало заметное дёрганье всей панели. */
+    wsInPlace: true,
     tabs: [
         { key: 'main', label: 'tab_main', fields: 'params' },
         { key: 'advanced', label: 'tab_advanced', fields: 'advanced' },
@@ -58,11 +61,20 @@ const ValueWidget = {
         if (obj && prop) this.timer = setInterval(() => this.loadValue(), window.__dpPollInterval(this.widget, 5));
         if (this.widget.object_info) this.loadInfo();
         this.secTimer = setInterval(() => { if (this.infoValue) this.infoTick++; }, 1000);
+        this.wsListener = (ev) => {
+            const d = ev && ev.detail;
+            if (!d || !d.key) return;
+            const o = this.widget.object_value || this.widget.object;
+            const p = this.widget.property;
+            if (o && p && String(d.key).toLowerCase() === (o + '.' + p).toLowerCase()) this.loadValue();
+        };
+        window.addEventListener('dp-ws-property', this.wsListener);
     },
     beforeUnmount() {
         if (this.timer) clearInterval(this.timer);
         if (this.infoTimer) clearInterval(this.infoTimer);
         if (this.secTimer) clearInterval(this.secTimer);
+        if (this.wsListener) { window.removeEventListener('dp-ws-property', this.wsListener); this.wsListener = null; }
         (this._infoRetry || []).forEach(t => clearTimeout(t));
         this._infoRetry = [];
     },
