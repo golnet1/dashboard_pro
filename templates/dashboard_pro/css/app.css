@@ -138,6 +138,13 @@ a.user-menu__item { text-decoration: none; color: inherit; }
    обрезается, цифры выровнены по разрядам. */
 .panel-item__value { flex: 0 1 auto; min-width: 0; max-width: 45%; padding: .22rem .45rem; border-radius: 999px; background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.14); color: #fff; font-size: .72rem; font-weight: 600; line-height: 1; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
 .panel-item.active .panel-item__value { background: rgba(255,255,255,.24); border-color: rgba(255,255,255,.22); }
+/* Если значение «Информации объекта» — иконка или картинка, вместо текста
+   показываем её в той же компактной плашке. Размеры перекрывают общее
+   правило .panel-item i, которое рассчитано на иконку самой панели. */
+.panel-item__value--icon { display: inline-flex; align-items: center; justify-content: center; min-width: 1.7rem; padding: .22rem .35rem; }
+.panel-item__value--icon i { width: auto; font-size: .8rem; line-height: 1; color: inherit; }
+.panel-item__value--image { display: inline-flex; align-items: center; justify-content: center; padding: .14rem; }
+.panel-item__value--image img { width: 1.4rem; height: 1.4rem; object-fit: cover; border-radius: 4px; display: block; }
 .panel-item__iconwrap { position: relative; display: inline-flex; }
 .panel-item--bg .panel-item__iconwrap i,
 .panel-item--bg .panel-item__img { background: rgba(255,255,255,.12); padding: 6px; border-radius: 4px; width: auto; height: auto; }

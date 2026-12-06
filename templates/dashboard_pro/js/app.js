@@ -2751,7 +2751,7 @@ function loadScript(src, version) {
            reached the panel. The token changes on every install, and the base follows the
            module, so a module update also refreshes the widgets. */
         const WIDGET_TOKEN_KEY = 'dp_widget_token';
-        const WIDGET_TOKEN_BASE = 374;
+        const WIDGET_TOKEN_BASE = 376;
         function widgetToken() {
             let token = 0;
             try { token = parseInt(localStorage.getItem(WIDGET_TOKEN_KEY) || '0', 10) || 0; } catch (e) { token = 0; }
@@ -4303,15 +4303,51 @@ if (f.key) {
             return out;
         }
 
+        /* Значение «Информации объекта» может быть классом иконки Font Awesome
+           или адресом картинки. Такие значения показываем значком/картинкой,
+           всё остальное — текстом. Префикс и постфикс относятся только к тексту. */
+        const navInfoImgFailed = reactive({});
+        function navInfoRaw(p) {
+            if (!p || !p.infoObject || !p.infoProperty) return null;
+            const key = (p.infoObject + '.' + p.infoProperty).toLowerCase();
+            if (!(key in navInfoValues)) return null;
+            const raw = navInfoValues[key];
+            if (raw === '' || raw === null || raw === undefined) return null;
+            return raw;
+        }
+        function navInfoKind(p) {
+            const raw = navInfoRaw(p);
+            if (raw === null) return '';
+            const s = String(raw).trim();
+            if (!s) return '';
+            const key = (p.infoObject + '.' + p.infoProperty).toLowerCase();
+            /* Картинка: data-URL, полный адрес или путь с расширением. */
+            if (/^data:image\//i.test(s) || /^https?:\/\//i.test(s) || /^(?:\.{1,2}\/|\/)/.test(s) ||
+                /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)([?#].*)?$/i.test(s)) {
+                return navInfoImgFailed[key] ? 'text' : 'image';
+            }
+            /* Иконка Font Awesome: обычно строка вида «fas fa-lock». */
+            if (s.length <= 120 && (/\bfa-[a-z0-9-]+\b/i.test(s) ||
+                /\b(?:fa-solid|fa-regular|fa-brands|fa-light|fa-duotone|fa-thin)\b/i.test(s))) return 'icon';
+            return 'text';
+        }
+        function navInfoIcon(p) {
+            return navInfoKind(p) === 'icon' ? String(navInfoRaw(p)).trim() : '';
+        }
+        function navInfoImage(p) {
+            return navInfoKind(p) === 'image' ? String(navInfoRaw(p)).trim() : '';
+        }
+        function navInfoImgError(p) {
+            if (!p || !p.infoObject || !p.infoProperty) return;
+            navInfoImgFailed[(p.infoObject + '.' + p.infoProperty).toLowerCase()] = true;
+        }
         /* Текст подписи в меню: значение свойства плюс префикс/постфикс из
            настроек панели. infoDecimals задаёт число знаков после запятой,
-           пустое значение оставляет число как есть. */
+           пустое значение оставляет число как есть. Для иконки и картинки
+           текст не выводится — их рисует разметка меню. */
         function navInfoText(p) {
-            if (!p || !p.infoObject || !p.infoProperty) return '';
-            const key = (p.infoObject + '.' + p.infoProperty).toLowerCase();
-            if (!(key in navInfoValues)) return '';
-            const raw = navInfoValues[key];
-            if (raw === '' || raw === null || raw === undefined) return '';
+            if (navInfoKind(p) !== 'text') return '';
+            const raw = navInfoRaw(p);
             let text;
             const dec = p.infoDecimals;
             if (dec !== '' && dec !== null && dec !== undefined && Number.isFinite(Number(dec))) {
@@ -4340,6 +4376,7 @@ if (f.key) {
                     );
                     if (res && !res.error && res.value !== undefined) {
                         navInfoValues[pair.key] = res.value;
+                        delete navInfoImgFailed[pair.key];
                     }
                 } catch (e) { /* значение появится следующим опросом */ }
             }));
@@ -5431,7 +5468,7 @@ if (f.key) {
                                 if (!u || !u.PROPERTY) return;
                                 const key = String(u.PROPERTY).toLowerCase();
                                 window.__dpWsCache[key] = { seeded: true, value: u.VALUE, ts: Date.now() };
-                                if (navInfoKeySet.value.has(key)) navInfoValues[key] = u.VALUE;
+                                if (navInfoKeySet.value.has(key)) { navInfoValues[key] = u.VALUE; delete navInfoImgFailed[key]; }
                                 /* Виджетам, которые обновляют значение сами, отдаём
                                    событие: они возьмут свежее значение из кэша и
                                    перерисуют только цифру, без пересоздания карточки. */
@@ -5833,7 +5870,7 @@ onMounted(() => {
             showIconPicker, iconTarget, iconSearch, iconCategory, iconCategorySearch, iconPage, iconCategories, filteredIconCategories, filteredIcons, totalPages, paginatedIcons, openIconPicker, selectIcon, iconPicked,
             showDirPicker, dirTarget, dirPickerPath, dirPickerItems, dirPickerUp, dirPickerLoading, dirPickerError, dirPickerPicked, openDirPicker, dirPickerGo, closeDirPicker, dirPickerOk,
             objects, iconProperties, infoProperties, widgetProperties, bgProperties, extraProperties, scripts, methodCache, loadObjects, loadScripts, loadIconProperties, loadInfoProperties, loadWidgetProperties, loadBgProperties, loadObjectMethods, widgetBgStyle, ownWidgetRadius,
-            isAdmin, toggleEditMode, wsConnected, wsTooltip, wsStatus, wsPulse, wsPress, wsBytesSent, wsBytesReceived, wsRev, user, userMenuOpen, sidebarMini, toggleSidebar, expandedGroups, childPanels, toggleGroup, forceRefresh, formatBytes, navInfoText,
+            isAdmin, toggleEditMode, wsConnected, wsTooltip, wsStatus, wsPulse, wsPress, wsBytesSent, wsBytesReceived, wsRev, user, userMenuOpen, sidebarMini, toggleSidebar, expandedGroups, childPanels, toggleGroup, forceRefresh, formatBytes, navInfoText, navInfoKind, navInfoIcon, navInfoImage, navInfoImgError,
             showNotifications, notifications, unreadCount, checkNotifications, markNotificationsRead, notifAvatarUrl, notifAvatarFallback,
             chatOpen, chatMessages, chatText, chatLoading, chatThinking, chatMessageIsMine, chatAvatar, chatAvatarError, loadChat, sendChat, sendChatText, toggleChat, formatTime, chatSurfaceMount, chatSurfaceUnmount, chatSurfaceVisible,
             widgetList, widgetUsage, exportWidgetZip, setWidgetEnabled, copyWidgetDef, deleteWidgetDef, pickWidgetZip, widgetName,

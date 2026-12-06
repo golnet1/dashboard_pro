@@ -268,7 +268,7 @@
                             <div v-if="p.panelType === 'group' && !p.hideNav" class="panel-item panel-group" :class="{ active: isNavActive(p), 'panel-item--bg': p.background, 'panel-item--circle': p.circle }" @click="toggleGroup(p.name)">
                                 <span class="panel-item__iconwrap"><div v-if="p.image" class="panel-item__img" :style="{ backgroundImage: 'url(' + p.image + ')' }"></div><i v-else :class="p.icon || 'fas fa-folder'"></i><span class="panel-item__badge"></span></span>
                                 <span class="panel-item__title">{{ p.title }}</span>
-                                <span v-if="!sidebarMini && navInfoText(p)" class="panel-item__value">{{ navInfoText(p) }}</span>
+                                <span v-if="!sidebarMini && navInfoKind(p)" class="panel-item__value" :class="{ 'panel-item__value--icon': navInfoKind(p) === 'icon', 'panel-item__value--image': navInfoKind(p) === 'image' }"><i v-if="navInfoKind(p) === 'icon'" :class="navInfoIcon(p)"></i><img v-else-if="navInfoKind(p) === 'image'" :src="navInfoImage(p)" alt="" @error="navInfoImgError(p)"><template v-else>{{ navInfoText(p) }}</template></span>
                                 <button v-if="editMode" @click.stop="editPanel(p)" class="panel-item__edit" :title="t('edit_panel')"><i class="fas fa-pen"></i></button>
                                 <i v-if="!sidebarMini" class="panel-group__chevron fas fa-chevron-down" :class="{ rotated: expandedGroups[p.name] }"></i>
                             </div>
@@ -276,14 +276,14 @@
                                 <div v-if="child.image" class="panel-item__img" :style="{ backgroundImage: 'url(' + child.image + ')' }"></div>
                                 <i v-else :class="child.icon || 'fas fa-folder'"></i>
                                 <span class="panel-item__title">{{ child.title }}</span>
-                                <span v-if="!sidebarMini && navInfoText(child)" class="panel-item__value">{{ navInfoText(child) }}</span>
+                                <span v-if="!sidebarMini && navInfoKind(child)" class="panel-item__value" :class="{ 'panel-item__value--icon': navInfoKind(child) === 'icon', 'panel-item__value--image': navInfoKind(child) === 'image' }"><i v-if="navInfoKind(child) === 'icon'" :class="navInfoIcon(child)"></i><img v-else-if="navInfoKind(child) === 'image'" :src="navInfoImage(child)" alt="" @error="navInfoImgError(child)"><template v-else>{{ navInfoText(child) }}</template></span>
                                 <button v-if="editMode" @click.stop="editPanel(child)" class="panel-item__edit" :title="t('edit_panel')"><i class="fas fa-pen"></i></button>
                             </div>
                             <div v-if="p.panelType !== 'group' && (!p.parentGroup || p.parentGroup === 'root') && !p.hideNav" class="panel-item" :class="{ active: isNavActive(p), 'panel-item--bg': p.background, 'panel-item--circle': p.circle }" @click="navItemClick(p)">
                                 <div v-if="p.image" class="panel-item__img" :style="{ backgroundImage: 'url(' + p.image + ')' }"></div>
                                 <i v-else :class="p.icon || 'fas fa-folder'"></i>
                                 <span class="panel-item__title">{{ p.title }}</span>
-                                <span v-if="!sidebarMini && navInfoText(p)" class="panel-item__value">{{ navInfoText(p) }}</span>
+                                <span v-if="!sidebarMini && navInfoKind(p)" class="panel-item__value" :class="{ 'panel-item__value--icon': navInfoKind(p) === 'icon', 'panel-item__value--image': navInfoKind(p) === 'image' }"><i v-if="navInfoKind(p) === 'icon'" :class="navInfoIcon(p)"></i><img v-else-if="navInfoKind(p) === 'image'" :src="navInfoImage(p)" alt="" @error="navInfoImgError(p)"><template v-else>{{ navInfoText(p) }}</template></span>
                                 <button v-if="editMode" @click.stop="editPanel(p)" class="panel-item__edit" :title="t('edit_panel')"><i class="fas fa-pen"></i></button>
                             </div>
                         </template>
@@ -3200,7 +3200,7 @@
                 <div class="modal-body" style="text-align:center;padding:2rem 1.5rem">
                     <i class="fas fa-chart-line" style="font-size:3rem;color:var(--primary);margin-bottom:1rem"></i>
                     <h3 style="margin-bottom:.3rem">Dashboard Pro</h3>
-                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.20.90</p>
+                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.20.91</p>
                     <p style="color:var(--text-secondary);font-size:.8rem">{{ t('app_desc') }}</p>
                     <div class="about-links" style="margin-top:1rem;font-size:.85rem;color:var(--text-secondary);line-height:1.8">
                         <div>{{ t('about_telegram') }}: <a href="https://t.me/+9ZFQaxs_Ukw4NmMy" target="_blank" rel="noopener">Telegram</a></div>
@@ -3257,6 +3257,6 @@
 <script src="js/lib/hls.min.js?v=1"></script>
     <script src="js/dpbuilder.js?v=74"></script>
     <script src="js/dpbuilder-ui.js?v=64"></script>
-    <script src="js/app.js?v=556"></script>
+    <script src="js/app.js?v=558"></script>
 </body>
 </html>

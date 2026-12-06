@@ -1,5 +1,9 @@
 const CurtainWidget = {
     props: ['widget'],
+    /* Значение обновляется на месте через dp-ws-property. Пересоздавать
+       карточку на каждое показание нельзя: анимация сбрасывалась бы, а
+       промежуточное положение устройства разворачивало картинку. */
+    wsInPlace: true,
     tabs: [
         { key: 'main', label: 'tab_main', fields: 'params' },
         { key: 'advanced', label: 'tab_advanced', fields: 'advanced' },
@@ -115,25 +119,27 @@ const CurtainWidget = {
                     </svg>
                 </div>
                 <div class="ct-controls" @click.stop>
-                    <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="stepDown" aria-label="-"><i class="fas fa-minus"></i></button>
+                    <!-- При инверсии 0 и 100 меняются местами, поэтому значки «−» и «+»
+                         меняются сторонами, а действия кнопок остаются прежними. -->
+                    <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="stepDown" :aria-label="widget.invert ? '+' : '-'"><i :class="widget.invert ? 'fas fa-plus' : 'fas fa-minus'"></i></button>
                     <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="closeFull" :title="t('cover_close')"><i :class="widget.icon_close || 'fas fa-arrow-down'"></i></button>
                     <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="stopMove" :title="t('cover_stop')"><i class="fas fa-stop"></i></button>
                     <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="openFull" :title="t('cover_open')"><i :class="widget.icon_open || 'fas fa-arrow-up'"></i></button>
-                    <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="stepUp" aria-label="+"><i class="fas fa-plus"></i></button>
+                    <button type="button" class="ct-ctl" :disabled="aliveDisabled" @click="stepUp" :aria-label="widget.invert ? '-' : '+'"><i :class="widget.invert ? 'fas fa-minus' : 'fas fa-plus'"></i></button>
                 </div>
             </div>
         </div>`,
     data() {
         const snap = (this.widget && this.widget.id != null && window.__dpWidgetState) ? window.__dpWidgetState[this.widget.id] : null;
-        return { perc: snap ? (Number(snap.perc) || 0) : 0, loading: false, dragging: false, animating: false, anim: 0, animTarget: null, rect: null, timer: null, infoTimer: null, infoValue: (this.widget && window.__dpInfoCache[this.widget.id]) || '', isAlive: true, min: 0, max: 100, infoTick: 0, secTimer: null, _writeUntil: 0, _infoRetry: [], sunrise: null, sunset: null, isNight: false, dayTimer: null, _stateReady: !!snap };
+        const now = Date.now();
+        const holdUntil = snap && Number(snap.holdUntil) > now ? Number(snap.holdUntil) : 0;
+        const holdGoal = holdUntil && snap.holdGoal != null ? Number(snap.holdGoal) : null;
+        const holdFurthest = holdUntil && snap.holdFurthest != null ? Number(snap.holdFurthest) : null;
+        const holdHard = holdUntil && snap.holdHard != null ? Number(snap.holdHard) : 0;
+        return { perc: snap ? (Number(snap.perc) || 0) : 0, loading: false, dragging: false, animating: false, anim: 0, animTarget: null, rect: null, timer: null, infoTimer: null, infoValue: (this.widget && window.__dpInfoCache[this.widget.id]) || '', isAlive: true, min: 0, max: 100, infoTick: 0, secTimer: null, _writeUntil: holdUntil ? Math.min(holdUntil, now + 1200) : 0, _holdUntil: holdUntil, _holdGoal: holdGoal, _holdFurthest: holdFurthest, _holdHardDeadline: holdHard, _loadSeq: 0, _animResolve: null, _infoRetry: [], sunrise: null, sunset: null, isNight: false, dayTimer: null, _stateReady: !!snap };
     },
     watch: {
-        perc(v) {
-            if (this.widget && this.widget.id != null) {
-                window.__dpWidgetState = window.__dpWidgetState || {};
-                window.__dpWidgetState[this.widget.id] = { perc: v };
-            }
-        }
+        perc() { this.persistState(); }
     },
     computed: {
         uid() { return (this.widget && this.widget.id) || 'x'; },
@@ -183,6 +189,8 @@ const CurtainWidget = {
         if (w.cover_image && w.cover_image_night) this.loadDayNight();
         this.dayTimer = setInterval(() => this.updateDayNight(), 60000);
         this.secTimer = setInterval(() => { if (this.infoValue) this.infoTick++; }, 1000);
+        this._wsListener = (e) => this.onWsProperty(e);
+        window.addEventListener('dp-ws-property', this._wsListener);
     },
     beforeUnmount() {
         if (this.timer) clearInterval(this.timer);
@@ -190,14 +198,119 @@ const CurtainWidget = {
         if (this.secTimer) clearInterval(this.secTimer);
         if (this.dayTimer) clearInterval(this.dayTimer);
         if (this.anim) cancelAnimationFrame(this.anim);
+        if (this._wsListener) { window.removeEventListener('dp-ws-property', this._wsListener); this._wsListener = null; }
         (this._infoRetry || []).forEach(t => clearTimeout(t));
-        if (this.widget && this.widget.id != null) {
-            window.__dpWidgetState = window.__dpWidgetState || {};
-            window.__dpWidgetState[this.widget.id] = { perc: this.perc };
-        }
+        this.persistState();
     },
     methods: {
         clampPerc(p) { return Math.min(100, Math.max(0, p)); },
+        /* Процент и «удержание» команды переживают пересоздание карточки:
+           при переподключении websocket панель монтирует компонент заново, и
+           без этого опрос сразу потянул бы картинку к старому положению. */
+        persistState() {
+            if (!this.widget || this.widget.id == null) return;
+            window.__dpWidgetState = window.__dpWidgetState || {};
+            const st = window.__dpWidgetState[this.widget.id] || (window.__dpWidgetState[this.widget.id] = {});
+            st.perc = this.perc;
+            st.holdUntil = this._holdUntil || 0;
+            st.holdGoal = this._holdGoal != null ? this._holdGoal : null;
+            st.holdFurthest = this._holdFurthest != null ? this._holdFurthest : null;
+            st.holdHard = this._holdHardDeadline || 0;
+        },
+        /* После команды картинка едет к цели сама, а само устройство доезжает
+           позже. Пока идёт этот срок, промежуточные и ещё старые значения с
+           сервера не должны разворачивать картинку в обратную сторону. */
+        startHold(goal, ms) {
+            const now = Date.now();
+            this._holdGoal = goal;
+            this._holdFurthest = this.perc;
+            const softMs = Math.max(2500, ms || 0);
+            this._holdUntil = now + softMs;
+            /* Жёсткий предел: даже если устройство вообще не ответит, дольше
+               этого срока картинку не удерживаем. Анимация устройства плюс
+               два интервала опроса с запасом. */
+            this._holdHardDeadline = now + softMs + this.holdExtendMs() + 3000;
+            this._writeUntil = Math.max(this._writeUntil || 0, now + 1200);
+            this.persistState();
+        },
+        /* Продление удержания должно переживать интервал опроса, иначе между
+           двумя сообщениями о движении картинка успеет откатиться. */
+        holdExtendMs() {
+            let poll = 5000;
+            try {
+                if (window.__dpPollInterval) poll = Number(window.__dpPollInterval(this.widget, 5)) || 5000;
+            } catch (e) { poll = 5000; }
+            return Math.min(10000, Math.max(3000, poll + 3000));
+        },
+        clearHold() {
+            this._holdGoal = null;
+            this._holdUntil = 0;
+            this._holdHardDeadline = 0;
+            this._holdFurthest = null;
+            this.persistState();
+        },
+        /* Единственная точка, где значение с сервера попадает в картинку.
+           Во время команды принимаем только её результат; если устройство
+           продолжает двигаться к цели (сообщения приближаются к ней),
+           удержание продлевается, чтобы картинка не откатывалась назад из-за
+           запаздывания положения. */
+        serverTarget(target) {
+            if (this.dragging) return;
+            const now = Date.now();
+            if (this._holdGoal != null) {
+                const goal = this._holdGoal;
+                /* Устройство подтвердило целевое положение — команда выполнена. */
+                if (Math.abs(target - goal) < 0.4) {
+                    this.clearHold();
+                    this._stateReady = true;
+                    if (!(this.animating && this.animTarget != null && Math.abs(this.animTarget - target) < 0.4)) this.perc = target;
+                    return;
+                }
+                /* Цель ещё не достигнута. Одни устройства присылают
+                   промежуточные положения, другие (как TuOpenable) — только
+                   конечное, с задержкой больше собственной анимации. Пока не
+                   вышел жёсткий дедлайн, любое нецелевое значение (в том числе
+                   устаревшее, равное старой позиции) не должно разворачивать
+                   картинку: она уже едет к цели. Держим и продлеваем. */
+                const furthest = this._holdFurthest != null ? this._holdFurthest : goal;
+                if (Math.abs(target - goal) < Math.abs(furthest - goal) - 0.05) this._holdFurthest = target;
+                const hard = this._holdHardDeadline || (now + this.holdExtendMs() + 3000);
+                if (now < hard) {
+                    this._holdUntil = Math.min(hard, now + this.holdExtendMs());
+                    this.persistState();
+                    return;
+                }
+                /* Жёсткий дедлайн: устройство так и не доехало (команда не
+                   сработала или ход дольше всех ожиданий). Принимаем реальное
+                   положение мгновенно, без длинной обратной анимации. */
+                this.clearHold();
+                this._stateReady = true;
+                this.perc = target;
+                return;
+            }
+            if (!this._stateReady) { this._stateReady = true; this.perc = target; return; }
+            if (this.animating && this.animTarget != null && Math.abs(this.animTarget - target) < 0.4) return;
+            if (Math.abs(target - this.perc) >= 0.4) this.animateTo(target);
+            else if (!this.animating) this.perc = target;
+        },
+        onWsProperty(e) {
+            const det = e && e.detail;
+            const obj = this.widget && this.widget.object;
+            if (!det || !obj) return;
+            const prop = String(this.widget.property || '').trim();
+            const evKey = String(det.key || '').toLowerCase();
+            /* Если свойство не задано, сервер присылает объект целиком —
+               тогда значение нужно перечитать опросом, как раньше. */
+            if (!prop) {
+                if (evKey === String(obj).toLowerCase()) this.loadState();
+                return;
+            }
+            if (evKey !== (obj + '.' + prop).toLowerCase()) return;
+            if (det.value === '' || det.value === null || det.value === undefined) return;
+            const n = Number(det.value);
+            if (!isFinite(n)) return;
+            this.serverTarget(this.rawToPerc(n));
+        },
         parseClock(v) {
             const m = /^\s*(\d{1,2}):(\d{2})/.exec(String(v == null ? '' : v));
             if (!m) return null;
@@ -237,37 +350,37 @@ const CurtainWidget = {
             return Math.round(raw);
         },
         async loadState() {
-            if (this.dragging) return;
+            if (this.dragging || this.loading) return;
             if (Date.now() < this._writeUntil) return;
             const obj = this.widget.object;
             if (!obj) return;
+            const seq = ++this._loadSeq;
             try {
                 const d = await dpAPI('getProperty?' + new URLSearchParams({ object: obj, property: this.widget.property || 'position' }));
+                /* Пока шёл запрос, могла начаться команда, перетаскивание или
+                   более новый опрос. Устаревший ответ применять нельзя: именно
+                   из-за него картинка иногда ехала назад. */
+                if (seq !== this._loadSeq || this.dragging || this.loading) return;
+                if (Date.now() < this._writeUntil) return;
                 if (d && !d.error && d.value !== undefined && d.value !== '') {
                     const n = Number(d.value);
-                    if (!isNaN(n)) {
-                        const target = this.rawToPerc(n);
-                        if (!this._stateReady) {
-                            this._stateReady = true;
-                            this.perc = target;
-                        } else if (this.animating && this.animTarget != null && Math.abs(this.animTarget - target) < 0.4) {
-                            /* already heading to this value */
-                        } else if (Math.abs(target - this.perc) >= 0.4) {
-                            this.animateTo(target);
-                        } else if (!this.animating) {
-                            this.perc = target;
-                        }
-                    }
+                    if (!isNaN(n)) this.serverTarget(this.rawToPerc(n));
                 }
             } catch (e) { /* silent */ }
         },
-        async commit() { return this.writePerc(this.perc); },
+        /* В свойство уходит целое значение. Показываем именно тот процент,
+           который реально запишется: иначе округление на устройстве выглядело
+           бы как «чужое» положение и тянуло картинку назад. */
+        snapPerc() { this.perc = this.rawToPerc(this.percToRaw(this.perc)); },
+        async commit() { this.snapPerc(); return this.writePerc(this.perc); },
         async writePerc(p) {
             if (this.loading) return;
             const obj = this.widget.object;
             if (!obj) return;
             this.loading = true;
-            this._writeUntil = window.__dpWsLive ? 0 : Date.now() + 4000;
+            /* Короткая пауза только на время записи. Долгое удержание задаёт
+               startHold: иначе опрос после команды тянул картинку назад. */
+            this._writeUntil = Math.max(this._writeUntil || 0, Date.now() + 1500);
             try {
                 await dpAPI('setProperty?' + new URLSearchParams({ object: obj, property: this.widget.property || 'position', value: String(this.percToRaw(p)) }));
                 this.scheduleInfoRefresh();
@@ -278,6 +391,12 @@ const CurtainWidget = {
             if (this.anim) { cancelAnimationFrame(this.anim); this.anim = 0; }
             this.animating = false;
             this.animTarget = null;
+            /* Прерванная анимация обязана завершить свой промис: иначе
+               вызывающий код (запись положения после анимации) ждал бы её
+               вечно и не выполнялся. false означает «прервана, не дошла». */
+            const done = this._animResolve;
+            this._animResolve = null;
+            if (done) done(false);
         },
         animMs(delta) {
             const raw = this.widget.anim_speed;
@@ -297,12 +416,21 @@ const CurtainWidget = {
             this.animating = true;
             const start = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
             return new Promise(resolve => {
+                this._animResolve = resolve;
+                const finish = (completed) => {
+                    if (completed) this.perc = to;
+                    this.anim = 0;
+                    this.animating = false;
+                    this.animTarget = null;
+                    if (this._animResolve === resolve) this._animResolve = null;
+                    resolve(completed);
+                };
                 const tick = (now) => {
                     const t = Math.min(1, (now - start) / dur);
                     const e = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
                     this.perc = from + (to - from) * e;
                     if (t < 1) { this.anim = requestAnimationFrame(tick); }
-                    else { this.perc = to; this.anim = 0; this.animating = false; this.animTarget = null; resolve(); }
+                    else { finish(true); }
                 };
                 this.anim = requestAnimationFrame(tick);
             });
@@ -330,13 +458,25 @@ const CurtainWidget = {
             this.applyPointer(e);
         },
         onMove(e) { if (this.dragging) this.applyPointer(e); },
-        onUp() { if (!this.dragging) return; this.dragging = false; this.commit(); },
-        toggleFull() { this.animateTo(this.perc > 50 ? 0 : 100).then(() => this.commit()); },
+        onUp() {
+            if (!this.dragging) return;
+            this.dragging = false;
+            this.snapPerc();
+            this.startHold(this.perc, 2500);
+            this.commit();
+        },
+        toggleFull() {
+            const goal = this.perc > 50 ? 0 : 100;
+            this.startHold(goal, Math.max(this.animMs(100), this.holdExtendMs()));
+            this.animateTo(goal).then(done => { if (done) this.commit(); });
+        },
         async stepUp() {
             if (this.aliveDisabled || this.loading) return;
             this.stopAnim();
             const step = this.widget.level_step != null ? Number(this.widget.level_step) : 10;
             this.perc = this.clampPerc(this.perc + (step || 1));
+            this.snapPerc();
+            this.startHold(this.perc, 2500);
             await this.commit();
         },
         async stepDown() {
@@ -344,6 +484,8 @@ const CurtainWidget = {
             this.stopAnim();
             const step = this.widget.level_step != null ? Number(this.widget.level_step) : 10;
             this.perc = this.clampPerc(this.perc - step);
+            this.snapPerc();
+            this.startHold(this.perc, 2500);
             await this.commit();
         },
         async callMethod(m) {
@@ -355,9 +497,12 @@ const CurtainWidget = {
         async openFull() {
             if (this.aliveDisabled) return;
             this.stopAnim();
+            /* Держим цель не меньше интервала опроса: устройство может
+               стартовать позже, чем закончится анимация картинки. */
+            this.startHold(100, Math.max(this.animMs(100), this.holdExtendMs()));
             if (this.widget.object_open) {
                 this.callMethod(this.widget.object_open).catch(() => {});
-                this._writeUntil = Date.now() + 2500;
+                this._writeUntil = Math.max(this._writeUntil || 0, Date.now() + 2500);
             } else {
                 await this.writePerc(100);
             }
@@ -367,9 +512,10 @@ const CurtainWidget = {
         async closeFull() {
             if (this.aliveDisabled) return;
             this.stopAnim();
+            this.startHold(0, Math.max(this.animMs(100), this.holdExtendMs()));
             if (this.widget.object_close) {
                 this.callMethod(this.widget.object_close).catch(() => {});
-                this._writeUntil = Date.now() + 2500;
+                this._writeUntil = Math.max(this._writeUntil || 0, Date.now() + 2500);
             } else {
                 await this.writePerc(0);
             }
@@ -379,9 +525,11 @@ const CurtainWidget = {
         async stopMove() {
             if (this.aliveDisabled) return;
             this.stopAnim();
+            this.snapPerc();
+            this.startHold(this.perc, 2500);
             if (this.widget.object_stop) {
                 this.callMethod(this.widget.object_stop).catch(() => {});
-                this._writeUntil = Date.now() + 2500;
+                this._writeUntil = Math.max(this._writeUntil || 0, Date.now() + 2500);
             } else {
                 await this.commit();
             }
