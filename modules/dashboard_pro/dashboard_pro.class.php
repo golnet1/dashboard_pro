@@ -63,6 +63,9 @@ class dashboard_pro extends module
     function admin(&$out)
     {
         $this->getConfig();
+        /* Админка модуля - ещё одна точка, где правило возвращается после
+           обновления Majordomo: .htaccess мог быть только что перезаписан. */
+        $this->syncMainPageRedirect();
         $out['DASHBOARDS'] = $this->loadDashboardSettings();
     }
 
@@ -331,10 +334,14 @@ class dashboard_pro extends module
                 $this->dLog('settings saved');
                 $out = ['success' => true];
                 if ($mainPage !== null) {
-                    /* Отчёт и запись - только когда состояние действительно
-                       меняется. Ключ сидит в объекте настроек, значит приходит с
-                       каждым сохранением, и без этой проверки любое движение
-                       ползунка отвечало бы ещё и про главную страницу. */
+                    /* Намерение запоминаем всегда, а файл правим только когда
+                       состояние действительно меняется. Ключ сидит в объекте
+                       настроек, значит приходит с каждым сохранением, и без этой
+                       проверки любое движение ползунка отвечало бы ещё и про
+                       главную страницу. Намерение переживает обновление
+                       Majordomo, которое заново распаковывает свой .htaccess
+                       в корень сайта. */
+                    $this->saveMainPageIntent($mainPage);
                     if ($this->mainPageRedirectState()['enabled'] !== $mainPage) {
                         $out['mainPage'] = $this->applyMainPageRedirect($mainPage);
                     }
@@ -3119,6 +3126,11 @@ function widgetUsageInfo($type)
        Состояние читается из самого файла: переключатель в настройках показывает
        то, что реально записано, даже если .htaccess правили мимо модуля.
 
+       Отдельно хранится намерение (включено/выключено) в конфигурации модуля:
+       обновление Majordomo распаковывает в корень сайта свой .htaccess и стирает
+       наш блок. При открытии настроек блок возвращается, если переключатель был
+       включён, - иначе обновление выглядело бы как сброс настройки.
+
        Адрес дашборда собирается из ROOTHTML, чтобы сработало и при установке
        сайта не в корень домена. 302, а не 301: браузеры держат 301 в кэше годами,
        и выключенный переключатель иначе не сразу даст себя знать. */
@@ -3129,7 +3141,10 @@ function widgetUsageInfo($type)
     function settingsForUi()
     {
         $out = $this->loadDashboardSettings();
-        $out['mainPageRedirect'] = $this->mainPageRedirectState()['enabled'] ? 1 : 0;
+        /* Перед показом возвращаем блок, если его стёрло обновление системы:
+           намерение включённого переключателя хранится отдельно от .htaccess. */
+        $mainPage = $this->syncMainPageRedirect();
+        $out['mainPageRedirect'] = $mainPage['enabled'] ? 1 : 0;
         /* Список установленных модулей озвучки отдаём в интерфейс, чтобы поле
            выбора показывало только их. Поле серое, когда модуль один: выбирать
            не из чего, а второй вариант появится, как только его поставят. */
@@ -3383,6 +3398,47 @@ function widgetUsageInfo($type)
             'enabled' => $this->mainPageBlockIn($text),
             'exists' => is_file($file)
         );
+    }
+
+    /* Намерение переключателя: переживает обновление Majordomo, когда оно
+       заново распаковывает корневой .htaccess из своего архива. Хранится в
+       конфигурации модуля (project_modules.DATA), а не в личных настройках:
+       главная страница у сайта одна. null - намерения ещё нет (старая
+       установка, где правило включали до появления этого ключа). */
+    function mainPageIntent()
+    {
+        $this->getConfig();
+        if (!array_key_exists('MAIN_PAGE_REDIRECT', $this->config)) return null;
+        return (bool)$this->config['MAIN_PAGE_REDIRECT'];
+    }
+
+    function saveMainPageIntent($enabled)
+    {
+        $this->getConfig();
+        $this->config['MAIN_PAGE_REDIRECT'] = $enabled ? 1 : 0;
+        $this->saveConfig();
+    }
+
+    /* Приведение .htaccess к сохранённому намерению. Правило уже стоит -
+       просто запоминаем включённое состояние (в том числе для установок,
+       где намерения ещё не было). Правило пропало, а намерение "включено" -
+       возвращаем его. Намерение "выключено" ничего не восстанавливает. */
+    function syncMainPageRedirect()
+    {
+        $state = $this->mainPageRedirectState();
+        $intent = $this->mainPageIntent();
+        if ($state['enabled']) {
+            if ($intent !== true) $this->saveMainPageIntent(true);
+            return array('enabled' => true, 'restored' => false);
+        }
+        if ($intent === true) {
+            $res = $this->applyMainPageRedirect(true);
+            if (!empty($res['changed'])) {
+                $this->dLog('main page rule restored in .htaccess');
+            }
+            return array('enabled' => !empty($res['ok']), 'restored' => !empty($res['changed']));
+        }
+        return array('enabled' => false, 'restored' => false);
     }
 
     function applyMainPageRedirect($enable)
