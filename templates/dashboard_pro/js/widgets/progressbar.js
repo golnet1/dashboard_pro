@@ -18,6 +18,7 @@ const ProgressBarWidget = {
             { key: 'level_max', label: 'field_max', type: 'number', row: 'range' },
             { key: 'striped', label: 'field_striped', type: 'checkbox' },
             { key: 'rounded', label: 'field_rounded', type: 'checkbox' },
+            { key: 'vertical', label: 'field_vertical', type: 'checkbox' },
             { key: 'color_progress', label: 'field_progress_color', type: 'color', default: 'primary', placeholder: 'ph_color_value' },
         ],
         advanced: [
@@ -33,22 +34,22 @@ const ProgressBarWidget = {
             { key: 'history_color', label: 'field_history_color', type: 'color', row: 'hist_row', showIf: { view_history: true } },
         ],
     },
-    defaults: { icon: 'fas fa-chart-bar', icon_type: 'icon', level_min: 0, level_max: 100, striped: false, rounded: false, color_progress: 'primary', height: 100, view_history: false, history_color: '#1976d2' },
+    defaults: { icon: 'fas fa-chart-bar', icon_type: 'icon', level_min: 0, level_max: 100, striped: false, rounded: false, vertical: false, color_progress: 'primary', height: 100, view_history: false, history_color: '#1976d2' },
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" @click="onHistClick">
-            <div class="widget-v-card__header" v-if="widget.title || widget.icon">
-                <i v-if="widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
-                <div class="widget-v-card__title">{{ widget.title || t('widget_progressbar') }}</div>
+            <div class="widget-v-card__header" :style="headerStyle" v-if="widget.title || widget.icon">
+                <i v-if="widget.icon" :class="widget.icon" class="widget-v-card__icon" :style="headerIconStyle"></i>
+                <div class="widget-v-card__title" :style="headerTitleStyle">{{ widget.title || t('widget_progressbar') }}</div>
             </div>
-            <div class="widget-v-card__body" style="display:flex;align-items:center;padding:8px 12px;flex:1">
-                <div style="width:100%">
-                    <div style="display:flex;justify-content:space-between;margin-bottom:4px" v-if="value !== null">
-                        <span style="font-size:.8rem;color:rgba(255,255,255,.6)">{{ widget.pre_info || '' }}</span>
-                        <span style="font-size:.8rem;color:rgba(255,255,255,.6)">{{ value }}{{ widget.unit || '' }}</span>
-                        <span style="font-size:.8rem;color:rgba(255,255,255,.6)">{{ widget.pos_info || '' }}</span>
+            <div class="widget-v-card__body" :style="bodyStyle">
+                <div :style="innerStyle">
+                    <div :style="labelsStyle" v-if="value !== null">
+                        <span>{{ widget.pre_info || '' }}</span>
+                        <span>{{ value }}{{ widget.unit || '' }}</span>
+                        <span>{{ widget.pos_info || '' }}</span>
                     </div>
-                    <div class="v-progress-linear" :class="{ 'v-progress-linear--striped': widget.striped, 'v-progress-linear--rounded': widget.rounded }" :style="{height: '24px', background: 'rgba(255,255,255,.12)', borderRadius: widget.rounded ? '12px' : '4px', overflow: 'hidden'}">
-                        <div class="v-progress-linear__determinate" :style="{width: percent + '%', background: progressColor, height: '100%', transition: 'width .3s', borderRadius: widget.rounded ? '12px' : '4px'}"></div>
+                    <div class="v-progress-linear" :class="{ 'v-progress-linear--striped': widget.striped, 'v-progress-linear--rounded': widget.rounded }" :style="barStyle">
+                        <div class="v-progress-linear__determinate" :style="fillStyle"></div>
                     </div>
                 </div>
             </div>
@@ -81,6 +82,82 @@ const ProgressBarWidget = {
             const s = {};
             if (this.widget.color) s.backgroundColor = this.widget.color;
             return s;
+        },
+        headerStyle() {
+            if (!this.widget.vertical) return {};
+            /* Шапка не занимает места и не поворачивается: иконка и текст
+               заголовка позиционируются отдельно. */
+            return { display: 'block', height: 0, minHeight: 0, padding: 0, margin: 0, overflow: 'visible' };
+        },
+        headerIconStyle() {
+            if (!this.widget.vertical) return {};
+            /* Иконка остаётся на прежнем месте — в левом верхнем углу
+               карточки, без поворота. */
+            return { position: 'absolute', top: '10px', left: '12px', zIndex: 3 };
+        },
+        headerTitleStyle() {
+            if (!this.widget.vertical) return {};
+            /* Только текст заголовка разворачивается на 90° и идёт вдоль
+               левого края карточки снизу вверх, как и подписи у шкалы. */
+            return {
+                position: 'absolute',
+                left: '6px',
+                top: '50%',
+                transform: 'translateY(-50%) rotate(180deg)',
+                transformOrigin: 'center',
+                display: 'block',
+                padding: 0,
+                margin: 0,
+                writingMode: 'vertical-rl',
+                whiteSpace: 'nowrap',
+                maxHeight: '100%',
+                overflow: 'hidden',
+                zIndex: 2,
+            };
+        },
+        bodyStyle() {
+            return { display: 'flex', alignItems: this.widget.vertical ? 'stretch' : 'center', padding: '8px 12px', flex: 1 };
+        },
+        innerStyle() {
+            if (!this.widget.vertical) return { width: '100%' };
+            /* Вертикальная шкала занимает всю высоту карточки. Подписи лежат
+               поверх этой области сбоку от полосы, поэтому на центровку полосы
+               они не влияют. */
+            return { position: 'relative', width: '100%', height: '100%', display: 'flex', alignItems: 'stretch', justifyContent: 'center' };
+        },
+        labelsStyle() {
+            const base = { fontSize: '.8rem', color: 'rgba(255,255,255,.6)' };
+            if (!this.widget.vertical) {
+                return { ...base, display: 'flex', justifyContent: 'space-between', marginBottom: '4px', width: '100%' };
+            }
+            /* Вертикально подписи повёрнуты на 90° и читаются снизу вверх
+               вдоль полосы. */
+            return {
+                ...base,
+                position: 'absolute',
+                top: '50%',
+                left: 'calc(50% + 20px)',
+                transform: 'translateY(-50%) rotate(180deg)',
+                transformOrigin: 'center',
+                writingMode: 'vertical-rl',
+                whiteSpace: 'nowrap',
+                maxHeight: '100%',
+                overflow: 'hidden',
+            };
+        },
+        barStyle() {
+            const radius = this.widget.rounded ? '12px' : '4px';
+            if (this.widget.vertical) {
+                return { position: 'relative', width: '24px', alignSelf: 'stretch', minHeight: '40px', background: 'rgba(255,255,255,.12)', borderRadius: radius, overflow: 'hidden' };
+            }
+            return { width: '100%', height: '24px', background: 'rgba(255,255,255,.12)', borderRadius: radius, overflow: 'hidden' };
+        },
+        fillStyle() {
+            const radius = this.widget.rounded ? '12px' : '4px';
+            if (this.widget.vertical) {
+                return { position: 'absolute', left: 0, bottom: 0, width: '100%', height: this.percent + '%', background: this.progressColor, transition: 'height .3s', borderRadius: radius };
+            }
+            return { width: this.percent + '%', height: '100%', background: this.progressColor, transition: 'width .3s', borderRadius: radius };
         }
     },
     methods: {

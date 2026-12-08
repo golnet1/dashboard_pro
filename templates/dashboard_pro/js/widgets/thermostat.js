@@ -26,6 +26,7 @@ const ThermostatWidget = {
             { key: 'property_target', label: 'field_property_target', type: 'property', row: 'temp_target' },
             { key: 'min', label: 'field_min', type: 'number', default: 5, row: 'range' },
             { key: 'max', label: 'field_max', type: 'number', default: 35, row: 'range' },
+            { key: 'decimals', label: 'field_rounding', type: 'number', default: 0, min: 0, max: 3, step: 1, row: 'range' },
         ],
         advanced: [
             { key: 'refresh_interval', label: 'field_refresh_interval', type: 'number', row: 'refresh_row', step: 1 },
@@ -44,7 +45,7 @@ const ThermostatWidget = {
             { key: 'history_color', label: 'field_history_color', type: 'color', row: 'hist_row', showIf: { view_history: true } },
         ],
     },
-    defaults: { icon: 'fas fa-thermometer-half', icon_type: 'icon', min: 5, max: 35, background: false, round: false, height: 140, active_color: '#1976d2', view_history: false, history_color: '#1976d2' },
+    defaults: { icon: 'fas fa-thermometer-half', icon_type: 'icon', min: 5, max: 35, decimals: 0, background: false, round: false, height: 140, active_color: '#1976d2', view_history: false, history_color: '#1976d2' },
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--disabled': aliveDisabled, 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" style="display:flex;flex-direction:column" @click="onHistClick">
             <div class="widget-v-card__header">
@@ -59,12 +60,12 @@ const ThermostatWidget = {
                 <div style="display:flex;align-items:center;gap:16px">
                     <button @click.stop="adjustTarget(-1)" :disabled="loading || aliveDisabled" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:rgba(255,255,255,.8);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center">−</button>
                     <div style="text-align:center">
-                        <div style="font-size:2.2rem;font-weight:300;color:rgba(255,255,255,.87)">{{ target }}</div>
+                        <div style="font-size:2.2rem;font-weight:300;color:rgba(255,255,255,.87)">{{ targetText }}</div>
                         <div style="font-size:.7rem;color:rgba(255,255,255,.4)">°C</div>
                     </div>
                     <button @click.stop="adjustTarget(1)" :disabled="loading || aliveDisabled" style="width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);color:rgba(255,255,255,.8);font-size:1.2rem;cursor:pointer;display:flex;align-items:center;justify-content:center">+</button>
                 </div>
-                <div v-if="currentTemp !== null" style="font-size:.8rem;color:rgba(255,255,255,.5)">{{ t('current_label') }} {{ currentTemp }}°C</div>
+                <div v-if="currentTemp !== null" style="font-size:.8rem;color:rgba(255,255,255,.5)">{{ t('current_label') }} {{ currentText }}°C</div>
             </div>
             <div v-if="loading" class="widget-v-card__loading"><div class="v-progress-linear v-progress-linear--active"><div class="v-progress-linear__determinate" style="width:100%"></div></div></div>
         </div>`,
@@ -102,6 +103,23 @@ const ThermostatWidget = {
             const s = {};
             if (this.widget.color) s.backgroundColor = this.widget.color;
             return s;
+        },
+        /* Сколько знаков показывать после запятой. 0 — целое число.
+           Старые виджеты без этого поля ведут себя как раньше. */
+        decimalsCount() {
+            const n = Number(this.widget.decimals);
+            if (!Number.isFinite(n)) return 0;
+            return Math.max(0, Math.min(3, Math.round(n)));
+        },
+        targetText() {
+            const n = Number(this.target);
+            const d = this.decimalsCount;
+            return (Number.isFinite(n) ? this.roundTo(n, d) : 0).toFixed(d);
+        },
+        currentText() {
+            const n = Number(this.currentTemp);
+            const d = this.decimalsCount;
+            return Number.isFinite(n) ? this.roundTo(n, d).toFixed(d) : '';
         }
     },
     mounted() {
@@ -218,13 +236,26 @@ const ThermostatWidget = {
             if (st) st.isOn = next;
             this.loading = false;
         },
+        roundTo(value, digits) {
+            const factor = Math.pow(10, digits);
+            return Math.round(value * factor) / factor;
+        },
         async adjustTarget(delta) {
             if (this.loading || this.aliveDisabled) return;
             this.loading = true;
             const obj = this.widget.object_target;
             const prop = this.widget.property_target;
             if (obj) {
-                this.target = Math.round(Math.min(Math.max(this.target + delta, this.widget.min || 5), this.widget.max || 35));
+                const decimals = this.decimalsCount;
+                /* Точность — это и шаг кнопок: при одном знаке после запятой
+                   кнопки меняют температуру на 0.1, при двух — на 0.01.
+                   Без знаков шаг остаётся 1. */
+                const step = 1 / Math.pow(10, decimals);
+                /* Считаем от того же округлённого значения, которое видно на
+                   экране: иначе на пограничных числах кнопка перескакивала бы
+                   не на один шаг, а на два. */
+                const base = this.roundTo(this.target, decimals);
+                this.target = this.roundTo(Math.min(Math.max(base + delta * step, this.widget.min || 5), this.widget.max || 35), decimals);
                 /* Сохраняем сразу: WebSocket может перемонтировать виджет, пока
                    идёт запись, и новый экземпляр должен взять уже новое значение. */
                 const st = this.uiState();
