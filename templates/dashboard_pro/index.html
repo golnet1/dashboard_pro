@@ -4,6 +4,9 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Dashboard Pro</title>
+    <!-- Своя иконка вкладки: до загрузки настроек показывается значок дашборда,
+         а не favicon Majordomo из корня сайта. app.js подменяет её выбранной. -->
+    <link rel="icon" id="dp-favicon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%231976d2'/%3E%3Cg fill='%23fff'%3E%3Crect x='14' y='36' width='8' height='14' rx='2'/%3E%3Crect x='28' y='26' width='8' height='24' rx='2'/%3E%3Crect x='42' y='16' width='8' height='34' rx='2'/%3E%3C/g%3E%3C/svg%3E">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/MaterialDesign-Webfont/7.4.47/css/materialdesignicons.min.css">
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -12,7 +15,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Ubuntu">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Arimo:400,600,700">
     <link rel="stylesheet" href="https://fonts.googleapis.com/css?family=Open+Sans:300,400,600,700">
-    <link rel="stylesheet" href="css/app.css?v=216">
+    <link rel="stylesheet" href="css/app.css?v=219">
     <link rel="stylesheet" href="css/leaflet.css?v=1">
     <script src="js/lib/vue.global.prod.js"></script>
 <style>
@@ -42,7 +45,8 @@
         <div class="login-overlay" v-else-if="authDenied">
             <div class="login-card">
                 <div class="login-logo">
-                    <i class="fas fa-chart-line"></i>
+                    <img v-if="appIconIsImage" :src="settings.appIconImage" alt="">
+                    <i v-else :class="appIconClass"></i>
                     <h1>{{ settings.appTitle || 'Dashboard Pro' }}</h1>
                     <p>{{ t('sign_in') }}</p>
                 </div>
@@ -84,7 +88,11 @@
                         <i class="fas fa-bars"></i>
                         <span class="app-bar__menu-tooltip">{{ sidebarMini ? t('show_sidebar') : t('hide_sidebar') }}</span>
                     </button>
-                    <span v-if="headerHas('title')" class="app-bar__title" :style="headerSlotStyle('title')">{{ showHeaderPanel ? t('header_settings') : (showSettingsPanel ? t('settings') : (showWidgetEditorPanel ? t('widget_editor') : (linkView ? (linkView.title || t('home_panel')) : (currentPanel?.title || t('home_panel'))))) }}</span>
+                    <span v-if="headerHas('title')" class="app-bar__title" :style="headerSlotStyle('title')">
+                        <img v-if="headerTitleIcon.image" :src="headerTitleIcon.image" class="app-bar__title-icon" alt="">
+                        <i v-else-if="headerTitleIcon.icon" :class="headerTitleIcon.icon" class="app-bar__title-icon"></i>
+                        <span class="app-bar__title-text">{{ showHeaderPanel ? t('header_settings') : (showSettingsPanel ? t('settings') : (showWidgetEditorPanel ? t('widget_editor') : (linkView ? (linkView.title || t('home_panel')) : (currentPanel?.title || t('home_panel'))))) }}</span>
+                    </span>
                     <template v-for="it in headerInst('spacer')" :key="it.key"><div class="app-bar__spacer" :style="headerStyleAt(it.idx, it.type)"></div></template>
                     <template v-for="it in headerInst('divider')" :key="it.key"><div class="app-bar__divider" :style="headerStyleAt(it.idx, it.type)"></div></template>
                     <div v-if="headerHas('status')" class="app-bar__actions" :style="headerSlotStyle('status')">
@@ -255,7 +263,8 @@
                     <div class="sidebar__prepend">
                         <div class="sidebar-brand" :class="{ active: !currentPanel }" @click="goHome();sidebarOpen=false">
                             <div class="sidebar-brand__icon">
-                                <i class="fas fa-chart-line"></i>
+                                <img v-if="appIconIsImage" :src="settings.appIconImage" alt="">
+                                <i v-else :class="appIconClass"></i>
                             </div>
                             <div class="sidebar-brand__text">
                                 <span class="sidebar-brand__title">{{ settings.appTitle || 'Dashboard Pro' }}</span>
@@ -314,6 +323,46 @@
                                                         </div>
                                                     </div>
                                                 </div>
+                                            </div>
+                                        </div>
+                                        <div class="v-list-item theme--dark">
+                                            <div class="v-list-item__content">
+                                                <div class="d-flex gap-2" style="align-items:flex-start">
+                                                    <div class="v-input v-text-field v-select" style="flex:1">
+                                                        <div class="v-input__control">
+                                                            <div class="v-input__slot">
+                                                                <label class="v-label v-label--active">{{ t('icon_type') }}</label>
+                                                                <select v-model="settings.appIconType" @change="settingsChanged()" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                                    <option value="icon" style="background:#1e1e1e;color:#fff">Icon</option>
+                                                                    <option value="url_image" style="background:#1e1e1e;color:#fff">URL image</option>
+                                                                </select>
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <template v-if="settings.appIconType === 'icon'">
+                                                        <div class="v-input v-text-field" style="flex:1">
+                                                            <div class="v-input__control">
+                                                                <div class="v-input__slot">
+                                                                    <label class="v-label" :class="{ 'v-label--active': settings.appIcon }">{{ t('icon') }}</label>
+                                                                    <input v-model="settings.appIcon" @input="settingsChanged()" @change="settingsChanged()" :placeholder="appIconClass" style="padding:18px 0 4px">
+                                                                </div>
+                                                            </div>
+                                                        </div>
+                                                        <button class="icon-btn" :title="t('pick_icon')" @click="openIconPicker('app')" style="margin-top:16px;flex-shrink:0"><i :class="appIconClass"></i></button>
+                                                    </template>
+                                                </div>
+                                                <div v-if="settings.appIconType === 'url_image'" class="d-flex gap-2" style="margin-top:8px;align-items:flex-start">
+                                                    <div class="v-input v-text-field" style="flex:1">
+                                                        <div class="v-input__control">
+                                                            <div class="v-input__slot">
+                                                                <label class="v-label" :class="{ 'v-label--active': settings.appIconImage }">{{ t('url') }}</label>
+                                                                <input v-model="settings.appIconImage" @input="settingsChanged()" @change="settingsChanged()" placeholder="/img/modules/dashboard_pro.png" style="padding:18px 0 4px">
+                                                            </div>
+                                                        </div>
+                                                    </div>
+                                                    <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(settings, 'appIconImage', $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
+                                                </div>
+                                                <div style="font-size:.75rem;color:rgba(255,255,255,.45);line-height:1.35;padding:4px 0 6px">{{ t('dashboard_icon_hint') }}</div>
                                             </div>
                                         </div>
                                     </div>
@@ -505,16 +554,19 @@
                                         </div>
                                         <div class="v-list-item theme--dark">
                                             <div class="v-list-item__content">
-                                                <div class="v-input theme--dark v-text-field">
-                                                    <div class="v-input__control">
-                                                        <div class="v-input__slot">
-                                                            <div class="v-text-field__slot">
-                                                                <label class="v-label theme--dark" :class="{ 'v-label--active': settings.notifAvatar }" style="left:0;right:auto;position:absolute">{{ t('notif_avatar') }}</label>
-                                                                <input v-model="settings.notifAvatar" @input="settingsChanged()" @change="settingsChanged()" :placeholder="t('notif_avatar_placeholder')" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                <div class="d-flex gap-2" style="align-items:flex-start">
+                                                    <div class="v-input theme--dark v-text-field" style="flex:1">
+                                                        <div class="v-input__control">
+                                                            <div class="v-input__slot">
+                                                                <div class="v-text-field__slot">
+                                                                    <label class="v-label theme--dark" :class="{ 'v-label--active': settings.notifAvatar }" style="left:0;right:auto;position:absolute">{{ t('notif_avatar') }}</label>
+                                                                    <input v-model="settings.notifAvatar" @input="settingsChanged()" @change="settingsChanged()" :placeholder="t('notif_avatar_placeholder')" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                                </div>
                                                             </div>
                                                         </div>
+                                                        <div class="v-text-field__details"><div class="v-messages theme--dark"><div class="v-messages__wrapper"><div class="v-messages__message">{{ t('notif_avatar_desc') }}</div></div></div></div>
                                                     </div>
-                                                    <div class="v-text-field__details"><div class="v-messages theme--dark"><div class="v-messages__wrapper"><div class="v-messages__message">{{ t('notif_avatar_desc') }}</div></div></div></div>
+                                                    <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(settings, 'notifAvatar', $event, 'cms/avatars')" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -531,31 +583,37 @@
                                         </div>
                                         <div class="v-list-item theme--dark">
                                             <div class="v-list-item__content">
-                                                <div class="v-input theme--dark v-text-field">
-                                                    <div class="v-input__control">
-                                                        <div class="v-input__slot">
-                                                            <div class="v-text-field__slot">
-                                                                <label class="v-label theme--dark" :class="{ 'v-label--active': settings.menuBg }" style="left:0;right:auto;position:absolute">{{ t('menu_bg') }}</label>
-                                                                 <input v-model="settings.menuBg" @change="settingsChanged()" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                <div class="d-flex gap-2" style="align-items:flex-start">
+                                                    <div class="v-input theme--dark v-text-field" style="flex:1">
+                                                        <div class="v-input__control">
+                                                            <div class="v-input__slot">
+                                                                <div class="v-text-field__slot">
+                                                                    <label class="v-label theme--dark" :class="{ 'v-label--active': settings.menuBg }" style="left:0;right:auto;position:absolute">{{ t('menu_bg') }}</label>
+                                                                     <input v-model="settings.menuBg" @change="settingsChanged()" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                                </div>
                                                             </div>
                                                         </div>
+                                                        <div class="v-text-field__details"><div class="v-messages theme--dark"><div class="v-messages__wrapper"><div class="v-messages__message">{{ t('menu_bg_desc') }}</div></div></div></div>
                                                     </div>
-                                                    <div class="v-text-field__details"><div class="v-messages theme--dark"><div class="v-messages__wrapper"><div class="v-messages__message">{{ t('menu_bg_desc') }}</div></div></div></div>
+                                                    <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(settings, 'menuBg', $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
                                                 </div>
                                             </div>
                                         </div>
                                         <div class="v-list-item theme--dark">
                                             <div class="v-list-item__content">
-                                                <div class="v-input theme--dark v-text-field">
-                                                    <div class="v-input__control">
-                                                        <div class="v-input__slot">
-                                                            <div class="v-text-field__slot">
-                                                                <label class="v-label theme--dark" :class="{ 'v-label--active': settings.panelBg }" style="left:0;right:auto;position:absolute">{{ t('panel_bg') }}</label>
-                                                                 <input v-model="settings.panelBg" @change="settingsChanged()" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                <div class="d-flex gap-2" style="align-items:flex-start">
+                                                    <div class="v-input theme--dark v-text-field" style="flex:1">
+                                                        <div class="v-input__control">
+                                                            <div class="v-input__slot">
+                                                                <div class="v-text-field__slot">
+                                                                    <label class="v-label theme--dark" :class="{ 'v-label--active': settings.panelBg }" style="left:0;right:auto;position:absolute">{{ t('panel_bg') }}</label>
+                                                                     <input v-model="settings.panelBg" @change="settingsChanged()" style="background:transparent;border:none;color:#fff;outline:none;width:100%;padding:18px 0 4px;font-size:16px">
+                                                                </div>
                                                             </div>
                                                         </div>
+                                                        <div class="v-text-field__details"><div class="v-messages theme--dark"><div class="v-messages__wrapper"><div class="v-messages__message">{{ t('panel_bg_desc') }}</div></div></div></div>
                                                     </div>
-                                                    <div class="v-text-field__details"><div class="v-messages theme--dark"><div class="v-messages__wrapper"><div class="v-messages__message">{{ t('panel_bg_desc') }}</div></div></div></div>
+                                                    <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(settings, 'panelBg', $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
                                                 </div>
                                             </div>
                                         </div>
@@ -755,6 +813,12 @@
                                     </div>
                                     <button type="button" class="btn" style="margin-left:8px" @click="headerItemsClear()">{{ t('hdr_clear') }}</button>
                                     <button type="button" class="btn" style="margin-left:8px" @click="headerItemsDefaults()">{{ t('hdr_defaults') }}</button>
+                                    <div class="hsb__toggle" :title="t('header_section_icon_desc')" @click="settings.headerSectionIcon = !settings.headerSectionIcon; settingsChanged()">
+                                        <div class="v-input theme--dark v-input--selection-controls v-input--switch" :class="{ 'input--is-checked': settings.headerSectionIcon }">
+                                            <div class="v-input__control"><div class="v-input__slot v-input__slot--switch"><div class="v-input--switch__track"><div class="v-input--switch__thumb"></div></div></div></div>
+                                        </div>
+                                        <span class="hsb__toggle-label">{{ t('header_section_icon') }}</span>
+                                    </div>
                                     <div class="hsb__hint">{{ t('hdr_hint') }}</div>
                                 </div>
 <div class="hsb__list" v-if="headerItems.length">
@@ -1429,11 +1493,14 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="v-input v-text-field">
-                            <div class="v-input__control">
-                                <div class="v-input__slot"><label class="v-label" :class="{ 'v-label--active': headerLinkForm.image }">{{ t('hdr_link_image') }}</label><input v-model="headerLinkForm.image" :placeholder="t('hdr_link_image_placeholder')"></div>
-                                <div class="v-input__details"><div class="v-messages"></div></div>
+                        <div class="d-flex gap-2" style="align-items:flex-start">
+                            <div class="v-input v-text-field" style="flex:1">
+                                <div class="v-input__control">
+                                    <div class="v-input__slot"><label class="v-label" :class="{ 'v-label--active': headerLinkForm.image }">{{ t('hdr_link_image') }}</label><input v-model="headerLinkForm.image" :placeholder="t('hdr_link_image_placeholder')"></div>
+                                    <div class="v-input__details"><div class="v-messages"></div></div>
+                                </div>
                             </div>
+                            <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(headerLinkForm, 'image', $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
                         </div>
                         <div class="v-input v-text-field v-select">
                             <div class="v-input__control">
@@ -1840,10 +1907,13 @@
                                             </div>
                                         </template>
                                         <template v-if="panelForm.iconType === 'url_image'">
-                                            <div class="v-input v-text-field">
-                                                <div class="v-input__control">
-                                                    <div class="v-input__slot"><label class="v-label" :class="{ 'v-label--active': panelForm.image }">{{ t('url') }}</label><input v-model="panelForm.image" placeholder="/img/modules/dashboard_pro.png"></div>
+                                            <div class="d-flex gap-2" style="align-items:flex-start">
+                                                <div class="v-input v-text-field" style="flex:1">
+                                                    <div class="v-input__control">
+                                                        <div class="v-input__slot"><label class="v-label" :class="{ 'v-label--active': panelForm.image }">{{ t('url') }}</label><input v-model="panelForm.image" placeholder="/img/modules/dashboard_pro.png"></div>
+                                                    </div>
                                                 </div>
+                                                <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(panelForm, 'image', $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
                                             </div>
                                         </template>
                                         <div class="v-input v-input--selection-controls v-input--switch" :class="{ 'input--is-checked': panelForm.hideNav }">
@@ -2262,11 +2332,14 @@
                                                         <div class="v-input__details"><div class="v-messages"></div></div>
                                                     </div>
                                                 </div>
-                                                <div class="v-input v-text-field">
-                                                    <div class="v-input__control">
-                                                        <div class="v-input__slot"><label class="v-label v-label--active">{{ t('field_slide_url') }}</label><input :value="slidesList[slidesIdx].src" @input="setSlideField(slidesIdx, 'src', $event.target.value)"></div>
-                                                        <div class="v-input__details"><div class="v-messages"></div></div>
+                                                <div class="d-flex gap-2" style="align-items:flex-start">
+                                                    <div class="v-input v-text-field" style="flex:1">
+                                                        <div class="v-input__control">
+                                                            <div class="v-input__slot"><label class="v-label v-label--active">{{ t('field_slide_url') }}</label><input :value="slidesList[slidesIdx].src" @input="setSlideField(slidesIdx, 'src', $event.target.value)"></div>
+                                                            <div class="v-input__details"><div class="v-messages"></div></div>
+                                                        </div>
                                                     </div>
+                                                    <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker('slide', 'src', $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
                                                 </div>
                                                 <div class="d-flex gap-2" style="margin-top:10px;align-items:center">
                                                     <button type="button" class="v-btn v-btn--is-elevated v-btn--text v-size--small" style="color:var(--on-theme)" @click="moveSlide(slidesIdx, -1)">{{ t('move_up') }}</button>
@@ -2810,6 +2883,17 @@
                                                                 <input type="color" v-model="editWidgetForm[field.key]" style="width:40px;height:38px;margin-top:16px;padding:2px;background:transparent;border:1px solid rgba(255,255,255,.2);border-radius:4px;cursor:pointer">
                                                             </div>
                                                         </template>
+                                                        <template v-else-if="isImageField(field)">
+                                                            <div class="d-flex gap-2" style="align-items:flex-start">
+                                                                <div class="v-input v-text-field" style="flex:1">
+                                                                    <div class="v-input__control">
+                                                                        <div class="v-input__slot"><label class="v-label" :class="{ 'v-label--active': editWidgetForm[field.key] }">{{ t(field.label) }}</label><input :type="field.inputType || 'text'" :placeholder="field.placeholder || ''" v-model="editWidgetForm[field.key]"></div>
+                                                                        <div class="v-input__details"><div class="v-messages"></div></div>
+                                                                    </div>
+                                                                </div>
+                                                                <button class="icon-btn" :title="t('pick_image')" @click="openImagePicker(editWidgetForm, field.key, $event)" style="margin-top:16px;flex-shrink:0"><i class="fas fa-image"></i></button>
+                                                            </div>
+                                                        </template>
                                                         <template v-else>
                                                             <div class="v-input v-text-field">
                                                                 <div class="v-input__control">
@@ -2935,6 +3019,42 @@
                 <div style="border-top:1px solid rgba(255,255,255,.12);padding:.5rem 1rem;display:flex;align-items:center;justify-content:flex-end;gap:.5rem;flex-shrink:0">
                     <button @click="closeDirPicker" style="padding:.35rem .9rem;border-radius:4px;border:1px solid rgba(255,255,255,.2);background:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:.8rem">{{ t('cancel') }}</button>
                     <button @click="dirPickerOk" :disabled="dirPickerError !== ''" style="padding:.35rem .9rem;border-radius:4px;border:none;background:var(--primary);color:#fff;cursor:pointer;font-size:.8rem" :style="dirPickerError !== '' ? 'opacity:.4;cursor:default' : ''">{{ t('select_folder') }}</button>
+                </div>
+            </div>
+        </div>
+
+        <div class="modal-overlay" v-if="showImagePicker" @click.self="closeImagePicker" style="background:rgba(0,0,0,.6)">
+            <div class="modal" style="max-width:680px;width:94%;max-height:78vh;display:flex;flex-direction:column;background:rgba(48,48,48,.92);color:#fff;border-radius:8px;overflow:hidden">
+                <div class="modal-header" style="padding:.75rem 1rem;border-bottom:1px solid rgba(255,255,255,.12);display:flex;align-items:center;flex-shrink:0">
+                    <h3 style="font-size:1rem;font-weight:500;flex:1;margin:0">{{ t('pick_image') }}</h3>
+                    <button class="modal-close" @click="closeImagePicker" style="color:rgba(255,255,255,.6);font-size:1.5rem;border:none;background:none;cursor:pointer">&times;</button>
+                </div>
+                <div style="padding:.5rem .75rem;border-bottom:1px solid rgba(255,255,255,.12);flex-shrink:0;font-size:.75rem;color:rgba(255,255,255,.45);display:flex;align-items:center;gap:.5rem">
+                    <i class="fas fa-folder-open"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ imagePickerPath || '/' }}</span>
+                </div>
+                <div style="flex:1;overflow-y:auto;padding:.25rem 0" class="scrollable">
+                    <div v-if="imagePickerLoading" style="padding:.75rem;font-size:.8rem;color:rgba(255,255,255,.45)">{{ t('loading') }}</div>
+                    <div v-else-if="imagePickerError" style="padding:.75rem;font-size:.8rem;color:#ef9a9a">{{ imagePickerError }}</div>
+                    <div v-else-if="!imagePickerDirs.length && !imagePickerFiles.length" style="padding:.75rem;font-size:.8rem;color:rgba(255,255,255,.45)">{{ t('image_picker_empty') }}</div>
+                    <template v-else>
+                        <div v-if="imagePickerUp !== null" style="display:flex;align-items:center;gap:.5rem;padding:.4rem .75rem;font-size:.85rem;color:rgba(255,255,255,.8);cursor:pointer" @click="imagePickerGo(imagePickerUp)">
+                            <i class="fas fa-level-up"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">..</span>
+                        </div>
+                        <div v-for="d in imagePickerDirs" :key="d.PATH" style="display:flex;align-items:center;gap:.5rem;padding:.4rem .75rem;font-size:.85rem;color:rgba(255,255,255,.8);cursor:pointer" @click="imagePickerGo(d.PATH)" :title="d.PATH">
+                            <i class="fas fa-folder"></i><span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ d.NAME }}</span>
+                        </div>
+                        <div v-if="imagePickerFiles.length" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:.5rem;padding:.5rem .75rem">
+                            <div v-for="f in imagePickerFiles" :key="f.PATH" style="display:flex;flex-direction:column;gap:.25rem;padding:.3rem;border-radius:6px;border:1px solid transparent;background:rgba(255,255,255,.04);cursor:pointer" :style="imagePickerPicked === f.URL ? 'border-color:var(--primary);background:rgba(25,118,210,.18)' : ''" @click="imagePickerPick(f)" :title="f.PATH">
+                                <img :src="f.URL" alt="" loading="lazy" style="width:100%;height:66px;object-fit:cover;border-radius:4px;background:rgba(0,0,0,.25);display:block">
+                                <span style="font-size:.7rem;line-height:1.2;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word">{{ f.NAME }}</span>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+                <div style="border-top:1px solid rgba(255,255,255,.12);padding:.5rem 1rem;display:flex;align-items:center;gap:.5rem;flex-shrink:0">
+                    <span style="font-size:.75rem;color:rgba(255,255,255,.45);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1">{{ imagePickerPicked || '—' }}</span>
+                    <button @click="closeImagePicker" style="padding:.35rem .9rem;border-radius:4px;border:1px solid rgba(255,255,255,.2);background:none;color:rgba(255,255,255,.7);cursor:pointer;font-size:.8rem">{{ t('cancel') }}</button>
+                    <button @click="imagePickerOk" :disabled="!imagePickerPicked" style="padding:.35rem .9rem;border-radius:4px;border:none;background:var(--primary);color:#fff;cursor:pointer;font-size:.8rem" :style="!imagePickerPicked ? 'opacity:.4;cursor:default' : ''">{{ t('select_image') }}</button>
                 </div>
             </div>
         </div>
@@ -3200,7 +3320,7 @@
                 <div class="modal-body" style="text-align:center;padding:2rem 1.5rem">
                     <i class="fas fa-chart-line" style="font-size:3rem;color:var(--primary);margin-bottom:1rem"></i>
                     <h3 style="margin-bottom:.3rem">Dashboard Pro</h3>
-                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.20.93</p>
+                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.21.02</p>
                     <p style="color:var(--text-secondary);font-size:.8rem">{{ t('app_desc') }}</p>
                     <div class="about-links" style="margin-top:1rem;font-size:.85rem;color:var(--text-secondary);line-height:1.8">
                         <div>{{ t('about_telegram') }}: <a href="https://t.me/+9ZFQaxs_Ukw4NmMy" target="_blank" rel="noopener">Telegram</a></div>
@@ -3257,6 +3377,6 @@
 <script src="js/lib/hls.min.js?v=1"></script>
     <script src="js/dpbuilder.js?v=74"></script>
     <script src="js/dpbuilder-ui.js?v=64"></script>
-    <script src="js/app.js?v=565"></script>
+    <script src="js/app.js?v=571"></script>
 </body>
 </html>

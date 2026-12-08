@@ -1740,6 +1740,63 @@ class dashboard_pro extends module
             return ['error' => 'Folder not found', 'dir' => $rel, 'up' => '', 'items' => array()];
         }
 
+        /* Картинки для выбора ссылки на изображение: подпапки и файлы текущей
+           папки. Как и обход папок, он не выходит за пределы корня сайта, а
+           адрес файла собирается от ROOTHTML, чтобы браузер открыл его с того
+           же сайта, с которого пришёл запрос. */
+        if ($params['request'][0] == 'images') {
+            /* Список файлов нужен только вошедшему пользователю в редакторе:
+               без логина он отдал бы имена и адреса картинок всему интернету. */
+            if ($this->getUserLogin() === '') {
+                return ['error' => 'not authorized', 'dir' => '', 'up' => '', 'dirs' => array(), 'files' => array()];
+            }
+            $rootDir = defined('ROOT') ? ROOT : './';
+            $rootHtml = defined('ROOTHTML') ? ROOTHTML : '/';
+            $rel = str_replace('\\', '/', (string)($params['dir'] ?? ''));
+            $rel = trim($rel, '/');
+            $base = realpath($rootDir);
+            $target = $rel === '' ? $base : realpath($rootDir . $rel);
+            $up = '';
+            if ($base !== false && $target !== false && is_dir($target)) {
+                $baseLen = strlen($base);
+                $inside = ($baseLen === 0) ? false : (strncmp($target, $base, $baseLen) === 0 && ($target === $base || $target[$baseLen] === '/' || $target[$baseLen] === '\\'));
+                if ($inside) {
+                    $exts = array('png', 'jpg', 'jpeg', 'gif', 'webp', 'svg', 'bmp', 'ico', 'avif');
+                    $dirs = array();
+                    $files = array();
+                    $list = @scandir($target);
+                    $prefix = ($rel === '' ? '' : $rel . '/');
+                    if (is_array($list)) {
+                        foreach ($list as $file) {
+                            if ($file === '.' || $file === '..') continue;
+                            if (substr($file, 0, 1) === '.') continue;
+                            $full = $target . DIRECTORY_SEPARATOR . $file;
+                            if (is_dir($full)) {
+                                $dirs[] = array('NAME' => $file, 'PATH' => $prefix . $file);
+                                continue;
+                            }
+                            $ext = strtolower((string)pathinfo($file, PATHINFO_EXTENSION));
+                            if (!in_array($ext, $exts, true)) continue;
+                            $files[] = array(
+                                'NAME' => $file,
+                                'PATH' => $prefix . $file,
+                                'URL' => rtrim($rootHtml, '/') . '/' . $prefix . $file,
+                                'SIZE' => (int)@filesize($full),
+                            );
+                        }
+                    }
+                    usort($dirs, function ($a, $b) { return strnatcasecmp($a['NAME'], $b['NAME']); });
+                    usort($files, function ($a, $b) { return strnatcasecmp($a['NAME'], $b['NAME']); });
+                    if ($rel !== '') {
+                        $slash = strrpos($rel, '/');
+                        $up = $slash === false ? '' : substr($rel, 0, $slash);
+                    }
+                    return ['dir' => $rel, 'up' => $up, 'dirs' => $dirs, 'files' => $files];
+                }
+            }
+            return ['error' => 'Folder not found', 'dir' => $rel, 'up' => '', 'dirs' => array(), 'files' => array()];
+        }
+
         if ($params['request'][0] == 'sounds') {
             $dir = (defined('ROOT') ? ROOT : './') . 'cms/sounds';
             $names = array();
@@ -3547,6 +3604,7 @@ function widgetUsageInfo($type)
             array('kettle', 'fas fa-mug-hot', 'Electric kettle', 'Electric kettle temperature, modes and power'),
             array('electricmeter', 'fas fa-bolt', 'Electricity meter', 'Meter'),
             array('boiler', 'fas fa-fire', 'Boiler', 'Heating boiler control'),
+            array('sensor', 'fas fa-microchip', 'Sensor', 'Sensor readings: motion, light, gas, battery and more'),
         );
     }
 

@@ -359,6 +359,20 @@ const widgetUsage = computed(() => {
         const dirPickerLoading = ref(false);
         const dirPickerError = ref('');
         const dirPickerPicked = ref('');
+        /* Выбор картинки на сервере. В отличие от выбора папки, писать надо в
+           разные места (настройки, форма панели, редактор виджета, слайд),
+           поэтому запоминается сам объект и имя поля, а не только ключ. */
+        const showImagePicker = ref(false);
+        const imagePickerObj = ref(null);
+        const imagePickerKey = ref('');
+        const imagePickerSlide = ref(false);
+        const imagePickerPath = ref('');
+        const imagePickerDirs = ref([]);
+        const imagePickerFiles = ref([]);
+        const imagePickerUp = ref(null);
+        const imagePickerLoading = ref(false);
+        const imagePickerError = ref('');
+        const imagePickerPicked = ref('');
         const iconSearch = ref('');
         const iconCategory = ref('all');
         const iconCategorySearch = ref('');
@@ -412,7 +426,29 @@ const widgetUsage = computed(() => {
             { level: 2, color: '#ff9800', icon: 'fas fa-bell' },
             { level: 3, color: '#f44336', icon: 'fas fa-bell' }
         ];
-        const settings = ref({ appTitle: '', theme: 'light', defaultPanel: '', debug: false, font: 'Roboto', hideMenu: false, hideChat: false, menuBg: '', panelBg: '', usePanelImage: true, useHeaderImage: false, cardsOpacity: 44, menuOpacity: 16, dialogOpacity: 12, primaryColor: '#1976d2', lightThemeColor: '#ffffff', darkThemeColor: '#303030', iconSize: 0, titleSize: 0, subtitleSize: 0, widgetSize: 0, grid: false, noOverlap: false, gridStep: 10, roundedWidgets: false, widgetRadius: 12, compactHeader: false, headerStatusItems: [], notifyLevel: 0, refreshInterval: 5, wsHost: '', wsPort: 8001, wsUseServer: 0, levels: DEFAULT_NOTIF_LEVELS.map(l => ({ ...l })) });
+        const settings = ref({ appTitle: '', appIconType: 'icon', appIcon: '', appIconImage: '', theme: 'light', defaultPanel: '', debug: false, font: 'Roboto', hideMenu: false, hideChat: false, menuBg: '', panelBg: '', usePanelImage: true, useHeaderImage: false, cardsOpacity: 44, menuOpacity: 16, dialogOpacity: 12, primaryColor: '#1976d2', lightThemeColor: '#ffffff', darkThemeColor: '#303030', iconSize: 0, titleSize: 0, subtitleSize: 0, widgetSize: 0, grid: false, noOverlap: false, gridStep: 10, roundedWidgets: false, widgetRadius: 12, compactHeader: false, headerSectionIcon: false, headerStatusItems: [], notifyLevel: 0, refreshInterval: 5, wsHost: '', wsPort: 8001, wsUseServer: 0, levels: DEFAULT_NOTIF_LEVELS.map(l => ({ ...l })) });
+
+        /* Иконка дашборда: своя вместо значка Majordomo во вкладке браузера,
+           в шапке и в левом меню. Если ничего не выбрано, остаётся значок
+           дашборда (график), а не favicon корня сайта. */
+        const appIconClass = computed(() => settings.value.appIcon || 'fas fa-chart-line');
+        const appIconIsImage = computed(() => settings.value.appIconType === 'url_image' && !!settings.value.appIconImage);
+        /* Значок рядом с названием в шапке повторяет значок открытого раздела
+           из левого меню: картинку панели, если она есть, иначе её Font Awesome
+           иконку. Это включается переключателем «Показывать иконку раздела»
+           в настройках заголовка и по умолчанию выключено: тогда иконки рядом
+           с названием нет. На главной и на служебных страницах при включённом
+           переключателе остаётся значок дашборда. */
+        const headerTitleIcon = computed(() => {
+            if (!settings.value.headerSectionIcon) return { image: '', icon: '' };
+            const p = currentPanel.value;
+            const service = showSettingsPanel.value || showWidgetEditorPanel.value || showHeaderPanel.value || !!linkView.value;
+            if (!service && isPanel(p)) {
+                if (p.image) return { image: p.image, icon: '' };
+                return { image: '', icon: p.icon || 'fas fa-folder' };
+            }
+            return { image: appIconIsImage.value ? settings.value.appIconImage : '', icon: appIconClass.value };
+        });
 
         const headerNow = ref(new Date());
         const headerTime = computed(() => headerNow.value.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
@@ -2751,7 +2787,7 @@ function loadScript(src, version) {
            reached the panel. The token changes on every install, and the base follows the
            module, so a module update also refreshes the widgets. */
         const WIDGET_TOKEN_KEY = 'dp_widget_token';
-        const WIDGET_TOKEN_BASE = 383;
+        const WIDGET_TOKEN_BASE = 384;
         function widgetToken() {
             let token = 0;
             try { token = parseInt(localStorage.getItem(WIDGET_TOKEN_KEY) || '0', 10) || 0; } catch (e) { token = 0; }
@@ -4598,8 +4634,134 @@ if (f.key) {
             closeDirPicker();
         }
 
+        /* Поля, в которых лежит ссылка на картинку: у виджетов это значок,
+           фон и обложка, у виджета-картинки сам адрес. Проверка по ключу и
+           подписи, поэтому не нужно переписывать определения всех виджетов. */
+        function isImageField(field) {
+            if (!field) return false;
+            const key = String(field.key || '');
+            if (key === 'icon_url' || key === 'bg_image' || key === 'cover_image' || key === 'cover_image_night' || key === 'image') return true;
+            return key === 'url' && field.label === 'field_image_url';
+        }
+
+        /* Папка, с которой открывается выбор картинки: берём её из пути в поле
+           или из примера (placeholder) рядом с кнопкой. Так для «Картинки
+           уведомлений» сразу открывается cms/avatars, а не корень сайта.
+           Текст с пробелами (подсказки вроде «https:// или / и картинка»)
+           путём не считается. */
+        function imagePickerDirFromText(text) {
+            let s = String(text || '').trim();
+            if (!s || /\s/.test(s)) return '';
+            s = s.split('#')[0].split('?')[0];
+            if (/^[a-z][a-z0-9+.-]*:\/\//i.test(s)) {
+                try {
+                    s = new URL(s).pathname;
+                } catch (e) {
+                    return '';
+                }
+            }
+            s = s.replace(/\\/g, '/').replace(/^\/+/, '');
+            if (!s) return '';
+            if (s.endsWith('/')) return s.replace(/\/+$/, '');
+            const slash = s.lastIndexOf('/');
+            return slash < 0 ? '' : s.slice(0, slash);
+        }
+
+        function imagePickerStartDir(target, key, event, fallback) {
+            let raw = target === 'slide'
+                ? String(slidesList.value[slidesIdx.value]?.src || '')
+                : (target && key ? String(target[key] || '') : '');
+            /* Внешний адрес к папкам сайта отношения не имеет: для него
+               оставляем папку из примера поля. */
+            if (/^([a-z][a-z0-9+.-]*:)?\/\//i.test(raw)) raw = '';
+            const fromValue = imagePickerDirFromText(raw);
+            if (fromValue) return fromValue;
+            let example = '';
+            try {
+                const btn = event && event.currentTarget;
+                const input = btn && btn.parentElement && btn.parentElement.querySelector('input');
+                if (input) example = input.getAttribute('placeholder') || '';
+            } catch (e) {}
+            return imagePickerDirFromText(example) || String(fallback || 'img');
+        }
+
+        function openImagePicker(target, key, event, fallback) {
+            if (target === 'slide') {
+                imagePickerObj.value = null;
+                imagePickerSlide.value = true;
+                imagePickerKey.value = key || 'src';
+                imagePickerPicked.value = String(slidesList.value[slidesIdx.value]?.src || '');
+            } else {
+                imagePickerObj.value = target || null;
+                imagePickerSlide.value = false;
+                imagePickerKey.value = key || '';
+                imagePickerPicked.value = '';
+                if (target && key) imagePickerPicked.value = String(target[key] || '');
+            }
+            showImagePicker.value = true;
+            imagePickerGo(imagePickerStartDir(target, key, event, fallback));
+        }
+
+        async function imagePickerGo(path) {
+            imagePickerLoading.value = true;
+            imagePickerError.value = '';
+            try {
+                const d = await dpAPI('images?' + new URLSearchParams({ dir: path || '' }));
+                if (d && !d.error) {
+                    imagePickerPath.value = String(d.dir || '');
+                    imagePickerDirs.value = Array.isArray(d.dirs) ? d.dirs : [];
+                    imagePickerFiles.value = Array.isArray(d.files) ? d.files : [];
+                    imagePickerUp.value = String(d.dir || '') === '' ? null : String(d.up || '');
+                } else {
+                    imagePickerError.value = String((d && d.error) || t('image_picker_fail'));
+                    imagePickerDirs.value = [];
+                    imagePickerFiles.value = [];
+                    imagePickerUp.value = null;
+                }
+            } catch (e) {
+                imagePickerError.value = String(t('image_picker_fail'));
+                imagePickerDirs.value = [];
+                imagePickerFiles.value = [];
+                imagePickerUp.value = null;
+            }
+            imagePickerLoading.value = false;
+        }
+
+        function imagePickerPick(file) {
+            if (!file) return;
+            imagePickerPicked.value = String(file.URL || file.PATH || '');
+        }
+
+        function closeImagePicker() {
+            showImagePicker.value = false;
+            imagePickerObj.value = null;
+            imagePickerKey.value = '';
+            imagePickerSlide.value = false;
+            imagePickerDirs.value = [];
+            imagePickerFiles.value = [];
+            imagePickerError.value = '';
+            imagePickerUp.value = null;
+            imagePickerPicked.value = '';
+        }
+
+        function imagePickerOk() {
+            const value = String(imagePickerPicked.value || '');
+            if (!value) return;
+            if (imagePickerSlide.value) {
+                setSlideField(slidesIdx.value, imagePickerKey.value, value);
+            } else if (imagePickerObj.value && imagePickerKey.value) {
+                imagePickerObj.value[imagePickerKey.value] = value;
+                if (imagePickerObj.value === settings.value) settingsChanged();
+            }
+            closeImagePicker();
+        }
+
         function selectIcon(ic) {
-            if (iconTarget.value === 'panel' && panelForm.value) {
+            if (iconTarget.value === 'app') {
+                settings.value.appIcon = ic;
+                settings.value.appIconType = 'icon';
+                settingsChanged();
+            } else if (iconTarget.value === 'panel' && panelForm.value) {
                 panelForm.value.icon = ic;
 } else if (iconTarget.value === 'hs') {
             hsForm.icon = ic;
@@ -4638,6 +4800,9 @@ if (f.key) {
         }
 
         function iconPicked(ic) {
+            if (iconTarget.value === 'app') {
+                return settings.value.appIconType === 'icon' && settings.value.appIcon === ic;
+            }
             if (iconTarget.value === 'panel' && panelForm.value) {
                 return panelForm.value.icon === ic;
             }
@@ -4696,6 +4861,84 @@ if (f.key) {
             const d = new Date(dt.replace(' ', 'T'));
             if (isNaN(d.getTime())) return dt.slice(11, 16);
             return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+        }
+
+        /* Иконка вкладки браузера. Font Awesome — это шрифт, поэтому глиф
+           рисуется на canvas и отдаётся как PNG: подставить CSS-класс в favicon
+           нельзя. Картинка из URL подставляется как есть. */
+        let lastFaviconSig = '';
+        let faviconDrawToken = 0;
+        function cssContentToChar(raw) {
+            if (!raw || raw === 'none' || raw === 'normal') return '';
+            let v = String(raw).trim();
+            if ((v[0] === '"' || v[0] === "'") && v[v.length - 1] === v[0]) v = v.slice(1, -1);
+            /* CSS-escape вида \f2c5 — одна кодовая точка Font Awesome */
+            const m = v.match(/^\\([0-9a-fA-F]{1,6})\s?$/);
+            if (m) {
+                try { return String.fromCodePoint(parseInt(m[1], 16)); } catch (e) { return ''; }
+            }
+            return v;
+        }
+        function applyFavicon() {
+            const s = settings.value;
+            const sig = [s.appIconType, s.appIcon, s.appIconImage, s.primaryColor].join('\u0001');
+            if (sig === lastFaviconSig) return;
+            lastFaviconSig = sig;
+            let link = document.getElementById('dp-favicon');
+            if (!link) {
+                link = document.createElement('link');
+                link.id = 'dp-favicon';
+                link.rel = 'icon';
+                document.head.appendChild(link);
+            }
+            const token = ++faviconDrawToken;
+            if (s.appIconType === 'url_image' && s.appIconImage) {
+                link.removeAttribute('type');
+                link.href = s.appIconImage;
+                return;
+            }
+            const iconClass = s.appIcon || 'fas fa-chart-line';
+            const probe = document.createElement('i');
+            probe.className = iconClass;
+            probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;font-size:64px;';
+            document.body.appendChild(probe);
+            const cs = getComputedStyle(probe, '::before');
+            const family = cs.fontFamily || '"Font Awesome 6 Free"';
+            const weight = cs.fontWeight || '900';
+            const glyph = cssContentToChar(cs.content);
+            probe.remove();
+            const color = s.primaryColor || '#1976d2';
+            const fspec = weight + ' 54px ' + family;
+            const draw = (useGlyph) => {
+                if (token !== faviconDrawToken) return;
+                const size = 64;
+                const canvas = document.createElement('canvas');
+                canvas.width = size;
+                canvas.height = size;
+                const ctx = canvas.getContext('2d');
+                ctx.fillStyle = color;
+                if (useGlyph && glyph) {
+                    ctx.font = fspec;
+                    ctx.textAlign = 'center';
+                    ctx.textBaseline = 'middle';
+                    ctx.fillText(glyph, size / 2, size / 2 + 2);
+                } else {
+                    /* Резервный значок дашборда: столбики графика, без Majordomo */
+                    ctx.fillRect(12, 38, 8, 14);
+                    ctx.fillRect(26, 26, 8, 26);
+                    ctx.fillRect(40, 16, 8, 36);
+                }
+                link.type = 'image/png';
+                link.href = canvas.toDataURL('image/png');
+            };
+            if (document.fonts && document.fonts.load) {
+                document.fonts.load(fspec).then(() => {
+                    const ok = !!glyph && (!document.fonts.check || document.fonts.check(fspec));
+                    draw(ok);
+                }).catch(() => draw(!!glyph));
+            } else {
+                draw(!!glyph);
+            }
         }
 
         function applySettings() {
@@ -4772,6 +5015,8 @@ if (f.key) {
             root.style.setProperty('--widget-title-size', (1.49 + s.titleSize * 0.005) + 'rem');
             root.style.setProperty('--widget-subtitle-size', (1 + s.subtitleSize * 0.005) + 'rem');
             root.style.setProperty('--widget-size', (65 + s.widgetSize * 0.5) + 'px');
+
+            applyFavicon();
         }
 
         function toggleTheme() {
@@ -5852,7 +6097,7 @@ onMounted(() => {
             resizingWidget, startResize, onResize, stopResize,
             widgetMenuTarget, widgetPanelSubmenu, widgetGroupSubmenu, widgetConfirm, copyWidget, exportWidget, changeWidgetPanel, selectMoveTarget, confirmMoveWidget, moveWidgetToGroup, confirmMoveToGroup,
             showChangeObject, changeObjectGroups, openChangeObject, saveChangeObject, widgetHasChangeObjects,
-            showSettingsPanel, showWidgetEditorPanel, showHeaderPanel, openHeaderSettings, settings, savePanels, saveSettingsNow, settingsChanged, commitChanges, hasUnsavedChanges, toggleTheme, cleanupOrphanWidgets, resetAll,
+            showSettingsPanel, showWidgetEditorPanel, showHeaderPanel, openHeaderSettings, settings, appIconClass, appIconIsImage, headerTitleIcon, savePanels, saveSettingsNow, settingsChanged, commitChanges, hasUnsavedChanges, toggleTheme, cleanupOrphanWidgets, resetAll,
             headerItems, headerDefs, headerHas, headerCount, headerAtLimit, headerCanRemove, headerInst, headerPanelSlots, headerValueSlots, headerSwitchSlots, headerButtonSlots, headerSlotStyle, headerStyleAt, headerSpacerHint, headerDef, headerItemLabel, headerAddOpen, headerDragIndex,
             headerPanelList, headerPanelOpen, headerPanelForm, headerPanelCanSave, headerPanelItemOf, headerPanelHint, openHeaderPanelDialog, headerPanelGo, headerPanelSave,
             headerItemAdd, headerItemPut, headerItemRemove, headerItemsClear, headerItemsDefaults, headerDragStart, headerDragOver, headerDragEnd,
@@ -5869,6 +6114,7 @@ onMounted(() => {
             showNotifSettings, openNotifSettings, addNotifLevel, removeNotifLevel,
             showIconPicker, iconTarget, iconSearch, iconCategory, iconCategorySearch, iconPage, iconCategories, filteredIconCategories, filteredIcons, totalPages, paginatedIcons, openIconPicker, selectIcon, iconPicked,
             showDirPicker, dirTarget, dirPickerPath, dirPickerItems, dirPickerUp, dirPickerLoading, dirPickerError, dirPickerPicked, openDirPicker, dirPickerGo, closeDirPicker, dirPickerOk,
+            showImagePicker, imagePickerPath, imagePickerDirs, imagePickerFiles, imagePickerUp, imagePickerLoading, imagePickerError, imagePickerPicked, openImagePicker, imagePickerGo, imagePickerPick, closeImagePicker, imagePickerOk, isImageField,
             objects, iconProperties, infoProperties, widgetProperties, bgProperties, extraProperties, scripts, methodCache, loadObjects, loadScripts, loadIconProperties, loadInfoProperties, loadWidgetProperties, loadBgProperties, loadObjectMethods, widgetBgStyle, ownWidgetRadius,
             isAdmin, toggleEditMode, wsConnected, wsTooltip, wsStatus, wsPulse, wsPress, wsBytesSent, wsBytesReceived, wsRev, user, userMenuOpen, sidebarMini, toggleSidebar, expandedGroups, childPanels, toggleGroup, forceRefresh, formatBytes, navInfoText, navInfoKind, navInfoIcon, navInfoImage, navInfoImgError,
             showNotifications, notifications, unreadCount, checkNotifications, markNotificationsRead, notifAvatarUrl, notifAvatarFallback,
