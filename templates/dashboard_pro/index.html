@@ -813,12 +813,6 @@
                                     </div>
                                     <button type="button" class="btn" style="margin-left:8px" @click="headerItemsClear()">{{ t('hdr_clear') }}</button>
                                     <button type="button" class="btn" style="margin-left:8px" @click="headerItemsDefaults()">{{ t('hdr_defaults') }}</button>
-                                    <div class="hsb__toggle" :title="t('header_section_icon_desc')" @click="settings.headerSectionIcon = !settings.headerSectionIcon; settingsChanged()">
-                                        <div class="v-input theme--dark v-input--selection-controls v-input--switch" :class="{ 'input--is-checked': settings.headerSectionIcon }">
-                                            <div class="v-input__control"><div class="v-input__slot v-input__slot--switch"><div class="v-input--switch__track"><div class="v-input--switch__thumb"></div></div></div></div>
-                                        </div>
-                                        <span class="hsb__toggle-label">{{ t('header_section_icon') }}</span>
-                                    </div>
                                     <div class="hsb__hint">{{ t('hdr_hint') }}</div>
                                 </div>
 <div class="hsb__list" v-if="headerItems.length">
@@ -826,6 +820,12 @@
                                           draggable="true" @dragstart="headerDragStart(idx)" @dragover.prevent="headerDragOver(idx)" @dragend="headerDragEnd" @drop.prevent="headerDragEnd">
                                          <i class="hsb__card-icon" :class="headerDef(it.t).icon"></i>
                                          <div class="hsb__card-title">{{ headerItemLabel(it.t) }}</div>
+                                         <div v-if="it.t === 'title'" class="hsb__toggle hsb__toggle--card" :title="t('header_section_icon_desc')" @click.stop="settings.headerSectionIcon = !settings.headerSectionIcon; settingsChanged()">
+                                             <div class="v-input theme--dark v-input--selection-controls v-input--switch" :class="{ 'input--is-checked': settings.headerSectionIcon }">
+                                                 <div class="v-input__control"><div class="v-input__slot v-input__slot--switch"><div class="v-input--switch__track"><div class="v-input--switch__thumb"></div></div></div></div>
+                                             </div>
+                                             <span class="hsb__toggle-label">{{ t('header_section_icon') }}</span>
+                                         </div>
                                          <div class="hsb__card-hint" v-if="it.t === 'value'">{{ headerValueHint(it.cfg) || t('hdr_value_hint') }}</div>
                                          <div class="hsb__card-hint" v-else-if="it.t === 'panel'">{{ headerPanelHint(it.cfg) || t('hdr_panel_none') }}</div>
                                           <div class="hsb__card-hint" v-else-if="it.t === 'link'">{{ headerLinkHint(it.cfg) || t('hdr_link_empty') }}</div>
@@ -3320,7 +3320,7 @@
                 <div class="modal-body" style="text-align:center;padding:2rem 1.5rem">
                     <i class="fas fa-chart-line" style="font-size:3rem;color:var(--primary);margin-bottom:1rem"></i>
                     <h3 style="margin-bottom:.3rem">Dashboard Pro</h3>
-                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.21.03</p>
+                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.21.04</p>
                     <p style="color:var(--text-secondary);font-size:.8rem">{{ t('app_desc') }}</p>
                     <div class="about-links" style="margin-top:1rem;font-size:.85rem;color:var(--text-secondary);line-height:1.8">
                         <div>{{ t('about_telegram') }}: <a href="https://t.me/+9ZFQaxs_Ukw4NmMy" target="_blank" rel="noopener">Telegram</a></div>

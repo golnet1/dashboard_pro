@@ -1464,6 +1464,7 @@ body.widget-dragging, body.widget-dragging * { cursor: grabbing !important; }
 .hsb__menu-count + .hsb__menu-check { margin-left: .5rem; }
 .hsb__hint { flex-basis: 100%; font-size: .78rem; color: var(--text-secondary); }
 .hsb__toggle { display: flex; align-items: center; gap: 6px; margin-left: 8px; cursor: pointer; user-select: none; }
+.hsb__toggle--card { margin-left: 0; }
 .hsb__toggle-label { font-size: .88rem; color: var(--text-secondary); white-space: nowrap; }
 .hsb__toggle:hover .hsb__toggle-label { color: #fff; }
 .hsb__list { display: flex; flex-direction: column; gap: 8px; max-width: 1000px; }
