@@ -35,7 +35,7 @@ const GroupWidget = {
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--disabled': !available }" :style="cardStyle">
             <div class="widget-v-card__header" v-if="showHeader">
-                <i v-if="widget.icon && !widget.hide_icon" :class="widget.icon" class="widget-v-card__icon"></i>
+                <img v-if="iconSrc && !widget.hide_icon" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt=""><i v-else-if="iconType === 'icon' && widget.icon && !widget.hide_icon" :class="widget.icon" class="widget-v-card__icon"></i>
                 <div class="widget-v-card__title" v-if="widget.title && !widget.hide_title">{{ widget.title }}</div>
                 <i v-if="!available" class="fas fa-ban widget-v-card__locked-icon"></i>
                 <span v-else-if="count && !widget.hide_count" class="widget-v-card__count">{{ count }} {{ t('units_widgets') }}</span>
@@ -67,7 +67,8 @@ const GroupWidget = {
            виджеты группы поднимаются вверх - как в виджете "текст". */
         showHeader() {
             if (!this.available) return true;
-            if (this.widget.icon && !this.widget.hide_icon) return true;
+            if (this.iconSrc && !this.widget.hide_icon) return true;
+            if (this.iconType === 'icon' && this.widget.icon && !this.widget.hide_icon) return true;
             if (this.widget.title && !this.widget.hide_title) return true;
             return !!(this.count && !this.widget.hide_count);
         },

@@ -35,8 +35,8 @@ const TextWidget = {
     defaults: { icon: 'fas fa-font', icon_type: 'icon', text: '', height: 100, font: 'sans-serif', fontSize: 14, fbold: false, fitalic: false, funderline: false, fstrike: false },
     template: `
         <div class="widget-v-card" :style="cardStyle">
-            <div class="widget-v-card__header" v-if="widget.title || widget.icon">
-                <i v-if="widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
+            <div class="widget-v-card__header" v-if="widget.title || iconSrc || (iconType === 'icon' && widget.icon)">
+                <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt=""><i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
                 <div class="widget-v-card__title">{{ widget.title }}</div>
             </div>
             <div class="widget-v-card__body" style="padding:8px 12px;flex:1;display:flex;align-items:center">

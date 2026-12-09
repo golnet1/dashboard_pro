@@ -37,8 +37,8 @@ const ProgressBarWidget = {
     defaults: { icon: 'fas fa-chart-bar', icon_type: 'icon', level_min: 0, level_max: 100, striped: false, rounded: false, vertical: false, color_progress: 'primary', height: 100, view_history: false, history_color: '#1976d2' },
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" @click="onHistClick">
-            <div class="widget-v-card__header" :style="headerStyle" v-if="widget.title || widget.icon">
-                <i v-if="widget.icon" :class="widget.icon" class="widget-v-card__icon" :style="headerIconStyle"></i>
+            <div class="widget-v-card__header" :style="headerStyle" v-if="widget.title || iconSrc || (iconType === 'icon' && widget.icon)">
+                <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt="" :style="headerIconStyle"><i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon" :style="headerIconStyle"></i>
                 <div class="widget-v-card__title" :style="headerTitleStyle">{{ widget.title || t('widget_progressbar') }}</div>
             </div>
             <div class="widget-v-card__body" :style="bodyStyle">

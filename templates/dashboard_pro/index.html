@@ -46,7 +46,7 @@
             <div class="login-card">
                 <div class="login-logo">
                     <img v-if="appIconIsImage" :src="settings.appIconImage" alt="">
-                    <i v-else :class="appIconClass"></i>
+                    <i v-else-if="appIconClass" :class="appIconClass"></i>
                     <h1>{{ settings.appTitle || 'Dashboard Pro' }}</h1>
                     <p>{{ t('sign_in') }}</p>
                 </div>
@@ -161,8 +161,8 @@
                         <div class="app-bar__actions" :style="headerStyleAt(it.idx, it.type)">
                             <a v-if="it.panel" class="app-bar__panel-link" href="#" :title="it.panel.title || it.panel.name" :aria-label="it.panel.title || it.panel.name" @click.prevent="headerPanelGo(it)">
                                 <span v-if="it.showIcon" class="app-bar__panel-thumb" :class="{ 'app-bar__panel-thumb--circle': it.panel.circle }">
-                                    <img v-if="it.panel.image" :src="it.panel.image" :alt="it.panel.title || it.panel.name">
-                                    <i v-else :class="it.panel.icon || 'fas fa-folder'"></i>
+                                    <img v-if="panelImageSrc(it.panel)" :src="panelImageSrc(it.panel)" :alt="it.panel.title || it.panel.name">
+                                    <i v-else-if="panelIconClass(it.panel)" :class="panelIconClass(it.panel)"></i>
                                 </span>
                                 <span v-if="it.showLabel" class="app-bar__value app-bar__value--plain">{{ it.label || '—' }}</span>
                             </a>
@@ -264,7 +264,7 @@
                         <div class="sidebar-brand" :class="{ active: !currentPanel }" @click="goHome();sidebarOpen=false">
                             <div class="sidebar-brand__icon">
                                 <img v-if="appIconIsImage" :src="settings.appIconImage" alt="">
-                                <i v-else :class="appIconClass"></i>
+                                <i v-else-if="appIconClass" :class="appIconClass"></i>
                             </div>
                             <div class="sidebar-brand__text">
                                 <span class="sidebar-brand__title">{{ settings.appTitle || 'Dashboard Pro' }}</span>
@@ -275,22 +275,22 @@
                     <nav class="sidebar-nav">
                         <template v-for="p in panels" :key="p.name">
                             <div v-if="p.panelType === 'group' && !p.hideNav" class="panel-item panel-group" :class="{ active: isNavActive(p), 'panel-item--bg': p.background, 'panel-item--circle': p.circle }" @click="toggleGroup(p.name)">
-                                <span class="panel-item__iconwrap"><div v-if="p.image" class="panel-item__img" :style="{ backgroundImage: 'url(' + p.image + ')' }"></div><i v-else :class="p.icon || 'fas fa-folder'"></i><span class="panel-item__badge"></span></span>
+                                <span class="panel-item__iconwrap"><div v-if="panelImageSrc(p)" class="panel-item__img" :style="{ backgroundImage: 'url(' + panelImageSrc(p) + ')' }"></div><i v-else-if="panelIconClass(p)" :class="panelIconClass(p)"></i><span class="panel-item__badge"></span></span>
                                 <span class="panel-item__title">{{ p.title }}</span>
                                 <span v-if="!sidebarMini && navInfoKind(p)" class="panel-item__value" :class="{ 'panel-item__value--icon': navInfoKind(p) === 'icon', 'panel-item__value--image': navInfoKind(p) === 'image' }"><i v-if="navInfoKind(p) === 'icon'" :class="navInfoIcon(p)"></i><img v-else-if="navInfoKind(p) === 'image'" :src="navInfoImage(p)" alt="" @error="navInfoImgError(p)"><template v-else>{{ navInfoText(p) }}</template></span>
                                 <button v-if="editMode" @click.stop="editPanel(p)" class="panel-item__edit" :title="t('edit_panel')"><i class="fas fa-pen"></i></button>
                                 <i v-if="!sidebarMini" class="panel-group__chevron fas fa-chevron-down" :class="{ rotated: expandedGroups[p.name] }"></i>
                             </div>
                             <div v-for="child in (p.panelType === 'group' && expandedGroups[p.name] ? childPanels(panels, p.name).filter(c => !c.hideNav) : [])" :key="child.name" class="panel-item panel-child" :class="{ active: isNavActive(child), 'panel-item--bg': child.background, 'panel-item--circle': child.circle }" @click="navItemClick(child)">
-                                <div v-if="child.image" class="panel-item__img" :style="{ backgroundImage: 'url(' + child.image + ')' }"></div>
-                                <i v-else :class="child.icon || 'fas fa-folder'"></i>
+                                <div v-if="panelImageSrc(child)" class="panel-item__img" :style="{ backgroundImage: 'url(' + panelImageSrc(child) + ')' }"></div>
+                                <i v-else-if="panelIconClass(child)" :class="panelIconClass(child)"></i>
                                 <span class="panel-item__title">{{ child.title }}</span>
                                 <span v-if="!sidebarMini && navInfoKind(child)" class="panel-item__value" :class="{ 'panel-item__value--icon': navInfoKind(child) === 'icon', 'panel-item__value--image': navInfoKind(child) === 'image' }"><i v-if="navInfoKind(child) === 'icon'" :class="navInfoIcon(child)"></i><img v-else-if="navInfoKind(child) === 'image'" :src="navInfoImage(child)" alt="" @error="navInfoImgError(child)"><template v-else>{{ navInfoText(child) }}</template></span>
                                 <button v-if="editMode" @click.stop="editPanel(child)" class="panel-item__edit" :title="t('edit_panel')"><i class="fas fa-pen"></i></button>
                             </div>
                             <div v-if="p.panelType !== 'group' && (!p.parentGroup || p.parentGroup === 'root') && !p.hideNav" class="panel-item" :class="{ active: isNavActive(p), 'panel-item--bg': p.background, 'panel-item--circle': p.circle }" @click="navItemClick(p)">
-                                <div v-if="p.image" class="panel-item__img" :style="{ backgroundImage: 'url(' + p.image + ')' }"></div>
-                                <i v-else :class="p.icon || 'fas fa-folder'"></i>
+                                <div v-if="panelImageSrc(p)" class="panel-item__img" :style="{ backgroundImage: 'url(' + panelImageSrc(p) + ')' }"></div>
+                                <i v-else-if="panelIconClass(p)" :class="panelIconClass(p)"></i>
                                 <span class="panel-item__title">{{ p.title }}</span>
                                 <span v-if="!sidebarMini && navInfoKind(p)" class="panel-item__value" :class="{ 'panel-item__value--icon': navInfoKind(p) === 'icon', 'panel-item__value--image': navInfoKind(p) === 'image' }"><i v-if="navInfoKind(p) === 'icon'" :class="navInfoIcon(p)"></i><img v-else-if="navInfoKind(p) === 'image'" :src="navInfoImage(p)" alt="" @error="navInfoImgError(p)"><template v-else>{{ navInfoText(p) }}</template></span>
                                 <button v-if="editMode" @click.stop="editPanel(p)" class="panel-item__edit" :title="t('edit_panel')"><i class="fas fa-pen"></i></button>
@@ -947,8 +947,8 @@
                                         <button @click.stop="deleteCurrentPanel(p)" :title="t('delete')"><i class="fas fa-trash"></i></button>
                                     </div>
                                     <div class="home-panel-card__icon">
-                                        <img v-if="p.image" :src="p.image" class="home-panel-card__img">
-                                        <i v-else :class="p.icon || 'fas fa-folder'"></i>
+                                        <img v-if="panelImageSrc(p)" :src="panelImageSrc(p)" class="home-panel-card__img">
+                                        <i v-else-if="panelIconClass(p)" :class="panelIconClass(p)"></i>
                                     </div>
                                     <div class="home-panel-card__title">{{ p.title }}</div>
                                 </div>
@@ -962,8 +962,8 @@
                                         <button @click.stop="deleteCurrentPanel(p)" :title="t('delete')"><i class="fas fa-trash"></i></button>
                                     </div>
                                     <div class="home-panel-card__icon">
-                                        <img v-if="p.image" :src="p.image" class="home-panel-card__img">
-                                        <i v-else :class="p.icon || 'fas fa-folder'"></i>
+                                        <img v-if="panelImageSrc(p)" :src="panelImageSrc(p)" class="home-panel-card__img">
+                                        <i v-else-if="panelIconClass(p)" :class="panelIconClass(p)"></i>
                                     </div>
                                     <div class="home-panel-card__title">{{ p.title }}</div>
                                 </div>
@@ -3320,7 +3320,7 @@
                 <div class="modal-body" style="text-align:center;padding:2rem 1.5rem">
                     <i class="fas fa-chart-line" style="font-size:3rem;color:var(--primary);margin-bottom:1rem"></i>
                     <h3 style="margin-bottom:.3rem">Dashboard Pro</h3>
-                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.21.02</p>
+                    <p style="color:var(--text-secondary);font-size:.85rem;margin-bottom:.5rem">{{ t('version') }} 01.21.03</p>
                     <p style="color:var(--text-secondary);font-size:.8rem">{{ t('app_desc') }}</p>
                     <div class="about-links" style="margin-top:1rem;font-size:.85rem;color:var(--text-secondary);line-height:1.8">
                         <div>{{ t('about_telegram') }}: <a href="https://t.me/+9ZFQaxs_Ukw4NmMy" target="_blank" rel="noopener">Telegram</a></div>
@@ -3377,6 +3377,6 @@
 <script src="js/lib/hls.min.js?v=1"></script>
     <script src="js/dpbuilder.js?v=74"></script>
     <script src="js/dpbuilder-ui.js?v=64"></script>
-    <script src="js/app.js?v=571"></script>
+    <script src="js/app.js?v=572"></script>
 </body>
 </html>

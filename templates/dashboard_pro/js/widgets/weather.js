@@ -30,7 +30,7 @@ const WeatherWidget = {
     template: `
         <div class="widget-v-card" :style="cardStyle">
             <div class="widget-v-card__header">
-                <i v-if="widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
+                <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt=""><i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
                 <div class="widget-v-card__title">{{ widget.title || t('widget_weather') }}</div>
             </div>
             <div class="widget-v-card__body" style="display:flex;flex-direction:column;flex:1;padding:8px 12px">

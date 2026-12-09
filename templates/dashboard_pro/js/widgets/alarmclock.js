@@ -53,7 +53,7 @@ const AlarmClockWidget = {
             </div>
             <template v-else>
             <div style="display:flex;align-items:center;gap:6px;padding:7px 9px 0">
-                <i v-if="widget.icon" :class="widget.icon" :style="{ fontSize: '.85rem', flexShrink: '0', color: ink.mid }"></i>
+                <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt="" :style="{ width: '.85rem', height: '.85rem', flexShrink: '0' }"><i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" :style="{ fontSize: '.85rem', flexShrink: '0', color: ink.mid }"></i>
                 <div :style="{ fontSize: '.9rem', fontWeight: 500, color: ink.high, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }">{{ widget.title || t('widget_alarmclock') }}</div>
                 <div style="flex:1"></div>
                 <span v-if="loopBadge" :style="loopBadge.style" :title="loopBadge.title">{{ loopBadge.text }}</span>

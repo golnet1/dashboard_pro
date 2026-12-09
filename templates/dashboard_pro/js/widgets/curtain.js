@@ -62,7 +62,7 @@ const CurtainWidget = {
     template: `
         <div class="widget-v-card" :class="{ 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" @click="onHistClick">
             <div class="widget-v-card__header" v-if="showHeader">
-                <i v-if="widget.icon" class="widget-v-card__icon" :class="[widget.icon, iconHlClass]" style="display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;padding:0"></i>
+                <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt="" style="width:35px;height:35px;padding:0;object-fit:contain"><i v-else-if="iconType === 'icon' && widget.icon" class="widget-v-card__icon" :class="[widget.icon, iconHlClass]" style="display:inline-flex;align-items:center;justify-content:center;width:35px;height:35px;padding:0"></i>
                 <div class="widget-v-card__title" v-if="hasTitle">{{ widget.title }}</div>
                 <div class="widget-v-card__spacer"></div>
                 <div class="ct-val" v-if="showPercent">{{ Math.round(displayValue) }}%</div>

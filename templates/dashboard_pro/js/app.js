@@ -428,11 +428,44 @@ const widgetUsage = computed(() => {
         ];
         const settings = ref({ appTitle: '', appIconType: 'icon', appIcon: '', appIconImage: '', theme: 'light', defaultPanel: '', debug: false, font: 'Roboto', hideMenu: false, hideChat: false, menuBg: '', panelBg: '', usePanelImage: true, useHeaderImage: false, cardsOpacity: 44, menuOpacity: 16, dialogOpacity: 12, primaryColor: '#1976d2', lightThemeColor: '#ffffff', darkThemeColor: '#303030', iconSize: 0, titleSize: 0, subtitleSize: 0, widgetSize: 0, grid: false, noOverlap: false, gridStep: 10, roundedWidgets: false, widgetRadius: 12, compactHeader: false, headerSectionIcon: false, headerStatusItems: [], notifyLevel: 0, refreshInterval: 5, wsHost: '', wsPort: 8001, wsUseServer: 0, levels: DEFAULT_NOTIF_LEVELS.map(l => ({ ...l })) });
 
-        /* Иконка дашборда: своя вместо значка Majordomo во вкладке браузера,
-           в шапке и в левом меню. Если ничего не выбрано, остаётся значок
-           дашборда (график), а не favicon корня сайта. */
-        const appIconClass = computed(() => settings.value.appIcon || 'fas fa-chart-line');
+        /* Значок дашборда берётся строго из выбранного типа: Font Awesome
+           только для типа «Icon», картинка — только для типа «URL image».
+           Если у типа нет значения, чужое поле его не подменяет. */
+        const appIconClass = computed(() => settings.value.appIconType === 'url_image' ? '' : (settings.value.appIcon || 'fas fa-chart-line'));
         const appIconIsImage = computed(() => settings.value.appIconType === 'url_image' && !!settings.value.appIconImage);
+        /* Значок панели строится строго по выбранному типу: Icon — класс
+           Font Awesome, Property — значение свойства, URL image — картинка.
+           Если у выбранного типа значения нет, пустое место остаётся пустым:
+           старая картинка или иконка по умолчанию его не подменяют. */
+        function panelIconType(p) {
+            if (!p) return 'icon';
+            const type = String(p.iconType || '');
+            if (type === 'url_image' || type === 'property' || type === 'icon') return type;
+            return p.image ? 'url_image' : 'icon';
+        }
+        function panelIconLooksLikeImage(value) {
+            const s = String(value || '').trim();
+            if (!s) return false;
+            if (/^(data:image\/|https?:\/\/|\/|\.{1,2}\/)/i.test(s)) return true;
+            return /\.(png|jpe?g|gif|webp|svg|bmp|ico|avif)([?#]|$)/i.test(s);
+        }
+        function panelImageSrc(p) {
+            const type = panelIconType(p);
+            if (type === 'url_image') return p.image || '';
+            if (type === 'property') {
+                const v = String(p.icon || '').trim();
+                return panelIconLooksLikeImage(v) ? v : '';
+            }
+            return '';
+        }
+        function panelIconClass(p) {
+            const type = panelIconType(p);
+            if (type === 'url_image') return '';
+            const v = String((p && p.icon) || '').trim();
+            if (!v) return '';
+            if (type === 'property' && panelIconLooksLikeImage(v)) return '';
+            return v;
+        }
         /* Значок рядом с названием в шапке повторяет значок открытого раздела
            из левого меню: картинку панели, если она есть, иначе её Font Awesome
            иконку. Это включается переключателем «Показывать иконку раздела»
@@ -444,8 +477,9 @@ const widgetUsage = computed(() => {
             const p = currentPanel.value;
             const service = showSettingsPanel.value || showWidgetEditorPanel.value || showHeaderPanel.value || !!linkView.value;
             if (!service && isPanel(p)) {
-                if (p.image) return { image: p.image, icon: '' };
-                return { image: '', icon: p.icon || 'fas fa-folder' };
+                const image = panelImageSrc(p);
+                if (image) return { image: image, icon: '' };
+                return { image: '', icon: panelIconClass(p) };
             }
             return { image: appIconIsImage.value ? settings.value.appIconImage : '', icon: appIconClass.value };
         });
@@ -4244,8 +4278,8 @@ if (f.key) {
             if (p) {
                 panelForm.value = {
                     title: p.title || '',
-                    iconType: p.iconType || 'icon',
-                    icon: p.icon || 'fas fa-folder',
+                    iconType: p.iconType || (p.image ? 'url_image' : 'icon'),
+                    icon: p.icon || '',
                     iconObject: p.iconObject || '',
                     iconProperty: p.iconProperty || '',
                     image: p.image || '',
@@ -4462,13 +4496,28 @@ if (f.key) {
                 f.parentGroup = 'root';
             }
             if (f.panelType === 'group') f.parentGroup = 'root';
-            if (f.iconType === 'property' && f.iconObject && f.iconProperty) {
-                try {
-                    const r = await dpAPI('getProperty?object=' + encodeURIComponent(f.iconObject) + '&property=' + encodeURIComponent(f.iconProperty));
-                    if (r && r.value) f.icon = r.value;
-                } catch(e) { console.warn('icon property fetch failed', e); }
+            /* Сохраняем только выбранный тип значка: у Icon остаётся класс,
+               у Property — значение свойства (или пусто), у URL image — ссылка
+               на картинку. Поля других типов очищаются, чтобы старые записи
+               не подменяли выбранный значок. */
+            if (f.iconType === 'property') {
+                f.image = '';
+                f.icon = '';
+                if (f.iconObject && f.iconProperty) {
+                    try {
+                        const r = await dpAPI('getProperty?object=' + encodeURIComponent(f.iconObject) + '&property=' + encodeURIComponent(f.iconProperty));
+                        if (r && r.value != null) f.icon = String(r.value);
+                    } catch(e) { console.warn('icon property fetch failed', e); }
+                }
+            } else if (f.iconType === 'url_image') {
+                f.icon = '';
+                f.iconObject = '';
+                f.iconProperty = '';
+            } else {
+                f.image = '';
+                f.iconObject = '';
+                f.iconProperty = '';
             }
-            if (f.iconType === 'url_image') f.icon = '';
             const data = {
                 title: f.title, iconType: f.iconType, icon: f.icon, iconObject: f.iconObject, iconProperty: f.iconProperty,
                 image: f.image, hideNav: f.hideNav, hideHome: f.hideHome,
@@ -4751,6 +4800,9 @@ if (f.key) {
                 setSlideField(slidesIdx.value, imagePickerKey.value, value);
             } else if (imagePickerObj.value && imagePickerKey.value) {
                 imagePickerObj.value[imagePickerKey.value] = value;
+                /* Выбор картинки для ссылки в шапке отменяет ранее выбранную
+                   иконку: показываем то, что выбрано последним. */
+                if (imagePickerObj.value === headerLinkForm && imagePickerKey.value === 'image') headerLinkForm.icon = '';
                 if (imagePickerObj.value === settings.value) settingsChanged();
             }
             closeImagePicker();
@@ -4767,6 +4819,8 @@ if (f.key) {
             hsForm.icon = ic;
         } else if (iconTarget.value === 'hl') {
             headerLinkForm.icon = ic;
+            /* Выбранная иконка важнее прежней картинки ссылки. */
+            headerLinkForm.image = '';
         } else if (iconTarget.value === 'hsw') {
             headerSwitchForm.icon = ic;
         } else if (iconTarget.value === 'hb') {
@@ -4897,7 +4951,7 @@ if (f.key) {
                 link.href = s.appIconImage;
                 return;
             }
-            const iconClass = s.appIcon || 'fas fa-chart-line';
+            const iconClass = s.appIconType === 'url_image' ? 'fas fa-chart-line' : (s.appIcon || 'fas fa-chart-line');
             const probe = document.createElement('i');
             probe.className = iconClass;
             probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px;font-size:64px;';
@@ -6097,7 +6151,7 @@ onMounted(() => {
             resizingWidget, startResize, onResize, stopResize,
             widgetMenuTarget, widgetPanelSubmenu, widgetGroupSubmenu, widgetConfirm, copyWidget, exportWidget, changeWidgetPanel, selectMoveTarget, confirmMoveWidget, moveWidgetToGroup, confirmMoveToGroup,
             showChangeObject, changeObjectGroups, openChangeObject, saveChangeObject, widgetHasChangeObjects,
-            showSettingsPanel, showWidgetEditorPanel, showHeaderPanel, openHeaderSettings, settings, appIconClass, appIconIsImage, headerTitleIcon, savePanels, saveSettingsNow, settingsChanged, commitChanges, hasUnsavedChanges, toggleTheme, cleanupOrphanWidgets, resetAll,
+            showSettingsPanel, showWidgetEditorPanel, showHeaderPanel, openHeaderSettings, settings, appIconClass, appIconIsImage, panelIconType, panelImageSrc, panelIconClass, headerTitleIcon, savePanels, saveSettingsNow, settingsChanged, commitChanges, hasUnsavedChanges, toggleTheme, cleanupOrphanWidgets, resetAll,
             headerItems, headerDefs, headerHas, headerCount, headerAtLimit, headerCanRemove, headerInst, headerPanelSlots, headerValueSlots, headerSwitchSlots, headerButtonSlots, headerSlotStyle, headerStyleAt, headerSpacerHint, headerDef, headerItemLabel, headerAddOpen, headerDragIndex,
             headerPanelList, headerPanelOpen, headerPanelForm, headerPanelCanSave, headerPanelItemOf, headerPanelHint, openHeaderPanelDialog, headerPanelGo, headerPanelSave,
             headerItemAdd, headerItemPut, headerItemRemove, headerItemsClear, headerItemsDefaults, headerDragStart, headerDragOver, headerDragEnd,

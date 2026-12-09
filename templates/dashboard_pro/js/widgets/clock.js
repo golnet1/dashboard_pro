@@ -29,9 +29,9 @@ const ClockWidget = {
     defaults: { icon: 'fas fa-clock', icon_type: 'icon', locale: 'ru-RU', viewTime: true, viewDate: true, sizeTime: 48, sizeDate: 16, height: 130 },
     template: `
         <div class="widget-v-card" :style="cardStyle" style="display:flex;flex-direction:column">
-            <div v-if="iconSrc || widget.title" class="widget-v-card__header">
+            <div v-if="iconSrc || widget.title || (iconType === 'icon' && widget.icon)" class="widget-v-card__header">
                 <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt="">
-                <i v-else-if="widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
+                <i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
                 <div class="widget-v-card__title">{{ widget.title }}</div>
             </div>
             <div class="widget-v-card__body" style="align-items:center;justify-content:center">

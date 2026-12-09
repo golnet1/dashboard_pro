@@ -40,13 +40,21 @@ const PanelLinkWidget = {
     },
     computed: {
         displayIcon() {
-            return this.widget.icon || (this.targetPanel && this.targetPanel.icon) || 'fas fa-link';
+            if (this.widget.icon) return this.widget.icon;
+            const p = this.targetPanel;
+            const vm = window.__dp_vm;
+            if (p && vm && typeof vm.panelIconClass === 'function') return vm.panelIconClass(p);
+            return (p && p.icon) || 'fas fa-link';
         },
         displayTitle() {
             return this.widget.title || (this.targetPanel && this.targetPanel.title) || t('no_panel');
         },
         panelImage() {
-            return this.widget.image || (this.targetPanel && this.targetPanel.image) || '';
+            if (this.widget.image) return this.widget.image;
+            const p = this.targetPanel;
+            const vm = window.__dp_vm;
+            if (p && vm && typeof vm.panelImageSrc === 'function') return vm.panelImageSrc(p);
+            return (p && p.image) || '';
         },
         cardStyle() {
             const s = {};

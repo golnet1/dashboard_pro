@@ -47,7 +47,8 @@ const StatusWidget = {
         <div class="widget-v-card" :class="{ 'widget-v-card--disabled': aliveDisabled, 'widget-v-card--clickable': widget.view_history }" :style="cardStyle" @click="onCardClick">
             <div v-if="widget.title" class="widget-v-card__title" style="padding:8px 12px 0;min-width:0">{{ widget.title }}</div>
             <div class="widget-v-card__body" style="display:flex;flex-direction:row;align-items:center;gap:12px;padding:10px 12px;flex:1;min-width:0">
-                <i v-if="statusIcon" :class="statusIcon" :style="'font-size:2rem;flex-shrink:0;color:' + (statusColor || 'rgba(255,255,255,.6)')"></i>
+                <img v-if="statusIconImage" :src="statusIconImage" alt="" :style="'width:2rem;height:2rem;object-fit:contain;flex-shrink:0'">
+                <i v-else-if="statusIcon" :class="statusIcon" :style="'font-size:2rem;flex-shrink:0;color:' + (statusColor || 'rgba(255,255,255,.6)')"></i>
                 <div style="min-width:0;flex:1">
                     <div v-if="statusText" style="font-size:1.1rem;font-weight:500;color:rgba(255,255,255,.87)">{{ statusText }}</div>
                     <div v-else-if="value !== null" style="font-size:1.1rem;font-weight:500;color:rgba(255,255,255,.6)">{{ value }}</div>
@@ -87,7 +88,21 @@ const StatusWidget = {
                 return !isNaN(from) && !isNaN(to) && v >= from && v <= to;
             }) || null;
         },
-        statusIcon() { return this.current && this.current.icon ? this.current.icon : (this.widget.icon || null); },
+        /* Значок строится по выбранному типу: Property и URL image берут
+           только своё значение, Icon — класс (сначала значок текущего
+           состояния, если он задан, иначе общий значок виджета). Если у
+           выбранного типа значения нет, чужая иконка его не подменяет. */
+        statusIconImage() {
+            if (this.iconType !== 'icon') return this.iconSrc || '';
+            const cur = this.current && this.current.icon ? String(this.current.icon) : '';
+            return /^(data:image\/|https?:\/\/|\/|\.{1,2}\/)/i.test(cur) ? cur : '';
+        },
+        statusIcon() {
+            if (this.iconType !== 'icon') return null;
+            const cur = this.current && this.current.icon ? String(this.current.icon) : '';
+            if (cur) return this.statusIconImage ? null : cur;
+            return this.widget.icon || null;
+        },
         statusColor() { return this.current ? (this.current.color || null) : null; },
         statusText() { return this.current ? this.current.title : ''; },
         /* так же, как у «Реле»: значение свойства информации разбирается общей

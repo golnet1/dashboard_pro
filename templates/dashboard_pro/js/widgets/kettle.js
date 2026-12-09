@@ -77,7 +77,7 @@ const KettleWidget = {
         <div class="widget-v-card widget-v-card--kettle" :style="cardStyle" style="display:flex;flex-direction:column">
             <div class="widget-v-card__header">
                 <img v-if="iconType === 'url' && widget.icon_url" class="widget-v-card__icon widget-v-card__icon--img" :src="widget.icon_url" alt="">
-                <i v-else-if="widget.icon" :class="widget.icon" class="widget-v-card__icon dp-kt__header-icon"></i>
+                <i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon dp-kt__header-icon"></i>
                 <div class="widget-v-card__title">{{ widget.title || t('widget_kettle') }}</div>
                 <span v-if="hasStatus" class="dp-kt__online" :class="online ? 'dp-kt__online--on' : 'dp-kt__online--off'" :title="online ? t('kett_online') : t('kett_offline')"></span>
             </div>

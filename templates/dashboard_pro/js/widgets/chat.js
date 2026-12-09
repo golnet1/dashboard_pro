@@ -22,7 +22,7 @@ const ChatWidget = {
     template: `
         <div class="widget-v-card" :style="cardStyle">
             <div class="widget-v-card__header" v-if="!widget.hideTitle">
-                <i v-if="widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
+                <img v-if="iconSrc" class="widget-v-card__icon widget-v-card__icon--img" :src="iconSrc" alt=""><i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon"></i>
                 <div class="widget-v-card__title">{{ t('widget_chat') }}</div>
                 <div class="widget-v-card__spacer"></div>
                 <button :title="t('refresh')" @click="refresh" style="flex-shrink:0;width:26px;height:26px;border:none;border-radius:50%;background:rgba(255,255,255,.08);color:var(--on-theme-mid);cursor:pointer;display:flex;align-items:center;justify-content:center">

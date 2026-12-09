@@ -253,7 +253,7 @@ const BoilerWidget = {
         <div class="widget-v-card widget-v-card--boiler" :class="{ 'is-offline': aliveDisabled }" :style="cardStyle" style="display:flex;flex-direction:column">
             <div class="widget-v-card__header">
                 <img v-if="iconType === 'url' && widget.icon_url" class="widget-v-card__icon widget-v-card__icon--img" :src="widget.icon_url" alt="">
-                <i v-else-if="widget.icon" :class="widget.icon" class="widget-v-card__icon dp-bl__header-icon"></i>
+                <i v-else-if="iconType === 'icon' && widget.icon" :class="widget.icon" class="widget-v-card__icon dp-bl__header-icon"></i>
                 <div class="widget-v-card__title">{{ widget.title || t('widget_boiler') }}</div>
                 <span v-if="aliveDisabled" class="dp-bl__state is-offline"><i class="fas fa-plug-circle-xmark"></i>{{ t('bl_offline') }}</span>
                 <span v-else-if="hasPowerControl" class="dp-bl__state" :class="powerOn ? 'is-on' : 'is-off'">
