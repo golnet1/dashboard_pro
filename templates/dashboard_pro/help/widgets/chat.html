@@ -83,6 +83,24 @@
         <div class="help-card" id="chat">
             <div class="help-card__head"><h3>Чат</h3><span class="badge">chat</span><a class="help-top" href="../widgets.html">↑ к списку виджетов</a></div>
 <p>Общий чат пользователей панели.</p>
+            <h4>Форматирование сообщений</h4>
+            <p>Текст сообщений показывается с разметкой, как в Telegram. Поддерживаются:</p>
+            <ul>
+                <li>жирный: <code>**жирный**</code>;</li>
+                <li>курсив: <code>*курсив*</code> или <code>_курсив_</code>;</li>
+                <li>жирный курсив: <code>***жирный курсив***</code>;</li>
+                <li>подчёркнутый: <code>__подчёркнутый__</code> или <code>++подчёркнутый++</code>;</li>
+                <li>зачёркнутый: <code>~зачёркнутый~</code> или <code>~~зачёркнутый~~</code>;</li>
+                <li><code>||спойлер||</code> — открывается по клику;</li>
+                <li><code>`код`</code> — моноширинный фрагмент;</li>
+                <li>блок кода с подсветкой и кнопкой копирования:<br><code>```cpp</code><br><code>int main() { return 0; }</code><br><code>```</code></li>
+                <li><code>[текст](https://example.com)</code> и обычные ссылки http(s);</li>
+                <li>цитата <code>&gt; текст</code> и раскрываемая цитата <code>**&gt; текст</code> (открывается по клику);</li>
+                <li>списки <code>- пункт</code> и <code>1. пункт</code>.</li>
+            </ul>
+            <p>Разметку можно вкладывать друг в друга, например <code>**жирный и *курсив***</code>. Обратный слеш <code>\</code> отменяет действие следующего символа: <code>\*не курсив\*</code>.</p>
+            <p>Работает и HTML-разметка Telegram: <code>&lt;u&gt;подчёркнутый&lt;/u&gt;</code>, <code>&lt;b&gt;жирный&lt;/b&gt;</code>, <code>&lt;i&gt;курсив&lt;/i&gt;</code>, <code>&lt;s&gt;зачёркнутый&lt;/s&gt;</code>, <code>&lt;code&gt;код&lt;/code&gt;</code>, <code>&lt;pre&gt;блок кода&lt;/pre&gt;</code>, <code>&lt;blockquote&gt;цитата&lt;/blockquote&gt;</code>, <code>&lt;a href="https://example.com"&gt;ссылка&lt;/a&gt;</code>, <code>&lt;span class="tg-spoiler"&gt;спойлер&lt;/span&gt;</code>.</p>
+            <p>Подсветка ключевых слов, строк, комментариев и чисел работает для cpp, php, shell, javascript, python, sql и json.</p>
             <h4>Все поля</h4>
             <p>Ниже — полный список полей настройки виджета: каждое поле, его ключ в файле виджета, тип и значение по умолчанию. Ключ нужен, если вы правите код виджета вручную или собираете свой виджет в конструкторе.</p>
             <h5>Основное <span class="badge">params</span></h5>

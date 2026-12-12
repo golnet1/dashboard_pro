@@ -37,7 +37,7 @@ const ChatWidget = {
                     <i v-else class="fas fa-user-circle chat-msg__avatar-icon"></i>
                     <div class="chat-msg__body">
                         <div v-if="showName && authorName(m)" class="chat-msg__name">{{ authorName(m) }}</div>
-                        <div class="chat-msg__text">{{ m.MESSAGE }}</div>
+                        <div class="chat-msg__text" v-html="format(m)"></div>
                         <a v-if="m.IMAGE" :href="m.IMAGE" target="_blank" rel="noopener">
                             <img :src="m.IMAGE" :style="imageStyle" alt="" style="margin-top:4px;border-radius:4px;display:block">
                         </a>
@@ -139,6 +139,17 @@ const ChatWidget = {
         authorName(m) {
             if (Number(m.MEMBER_ID) === 0) return m.AUTHOR_NAME || '';
             return m.USER_NAME || '';
+        },
+        format(m) {
+            const text = m ? m.MESSAGE : '';
+            if (typeof window.dpFormatChat === 'function') return window.dpFormatChat(text);
+            /* never inject raw text: escape it when the shared formatter is unavailable */
+            return String(text === null || text === undefined ? '' : text)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
         },
     },
 };

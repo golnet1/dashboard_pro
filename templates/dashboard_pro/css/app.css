@@ -327,6 +327,46 @@ a.user-menu__item { text-decoration: none; color: inherit; }
 .chat-msg__body { max-width: 75%; }
 .chat-msg__text { background: #eaeaea; color: #222; padding: .5rem .7rem; border-radius:var(--wpb-radius-default, 0px); font-size: .85rem; line-height: 1.3; word-break: break-word; }
 .chat-msg--mine .chat-msg__text { background: var(--primary); color: #fff; }
+
+/* formatted chat text: paragraphs, links, quotes, lists, spoilers */
+.chat-msg__text .chat-p { margin: 0 0 .35rem; }
+.chat-msg__text .chat-p:last-child { margin-bottom: 0; }
+.chat-msg__text .chat-link { color: #1565c0; text-decoration: underline; word-break: break-word; }
+.chat-msg--mine .chat-msg__text .chat-link { color: #fff; }
+.chat-msg__text .chat-inline-code { font-family: 'Consolas', 'Courier New', monospace; font-size: .9em; padding: .05em .3em; border-radius: 3px; background: rgba(0,0,0,.12); }
+.chat-msg--mine .chat-msg__text .chat-inline-code { background: rgba(255,255,255,.22); }
+.chat-msg__text .chat-code { margin: .35rem 0; background: #1e1e1e; color: #e6e6e6; border-radius: 4px; overflow: hidden; text-align: left; }
+.chat-msg__text .chat-code:last-child { margin-bottom: 0; }
+.chat-msg__text .chat-code__head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .2rem .45rem; background: #111; color: #9aa4b2; font-size: .68rem; }
+.chat-msg__text .chat-code__lang { text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+.chat-msg__text .chat-code__copy { border: none; background: none; color: #9aa4b2; cursor: pointer; padding: 2px 5px; border-radius: 3px; font-size: .72rem; line-height: 1; }
+.chat-msg__text .chat-code__copy:hover { background: rgba(255,255,255,.12); color: #fff; }
+.chat-msg__text .chat-code__copy--done { color: #4caf50; }
+.chat-msg__text .chat-code__pre { margin: 0; padding: .5rem .6rem; overflow-x: auto; background: #1e1e1e; }
+.chat-msg__text .chat-code__code { font-family: 'Consolas', 'Courier New', monospace; font-size: .76rem; line-height: 1.45; white-space: pre; color: #e6e6e6; tab-size: 4; }
+.chat-msg__text .chat-tok-c { color: #6a9955; font-style: italic; }
+.chat-msg__text .chat-tok-s { color: #ce9178; }
+.chat-msg__text .chat-tok-n { color: #b5cea8; }
+.chat-msg__text .chat-tok-v { color: #9cdcfe; }
+.chat-msg__text .chat-tok-k { color: #569cd6; font-weight: 600; }
+.chat-msg__text .chat-tok-p { color: #c586c0; }
+.chat-msg__text .chat-quote { margin: .35rem 0; padding: .1rem .55rem; border-left: 3px solid var(--primary); color: #555; background: rgba(0,0,0,.04); }
+.chat-msg--mine .chat-msg__text .chat-quote { border-left-color: rgba(255,255,255,.7); color: rgba(255,255,255,.85); background: rgba(255,255,255,.08); }
+.chat-msg__text .chat-quote--expandable { position: relative; max-height: 4.5em; overflow: hidden; cursor: pointer; padding-bottom: .9rem; transition: max-height .18s ease; }
+.chat-msg__text .chat-quote--expandable.chat-quote--open { max-height: none; }
+.chat-msg__text .chat-quote--expandable::after { content: '\f078'; font-family: 'Font Awesome 6 Free'; font-weight: 900; position: absolute; right: .3rem; bottom: .15rem; font-size: .65rem; line-height: 1; opacity: .6; }
+.chat-msg__text .chat-quote--expandable.chat-quote--open::after { content: '\f077'; }
+.chat-msg__text .chat-list { margin: .25rem 0 .35rem; padding-left: 1.2rem; }
+.chat-msg__text .chat-list:last-child { margin-bottom: 0; }
+.chat-msg__text .chat-list li { margin: .1rem 0; }
+.chat-msg__text .chat-spoiler { background: #444; color: transparent; border-radius: 3px; padding: 0 .15em; cursor: pointer; user-select: none; }
+.chat-msg--mine .chat-msg__text .chat-spoiler { background: rgba(0,0,0,.4); }
+.chat-msg__text .chat-spoiler--show, .chat-msg__text .chat-spoiler:active, .chat-msg__text .chat-spoiler:focus { background: rgba(0,0,0,.1); color: inherit; user-select: text; }
+.chat-msg__text strong { font-weight: 700; }
+.chat-msg__text em { font-style: italic; }
+.chat-msg__text del { text-decoration: line-through; }
+.chat-msg__text u, .chat-msg__text ins { text-decoration: underline; }
+
 .chat-msg__time { font-size: .65rem; color: #888; margin-top: 2px; text-align: right; }
 .chat-msg__name { font-size: .7rem; color: #999; margin-bottom: 2px; }
 .chat-msg--mine .chat-msg__name { text-align: right; }

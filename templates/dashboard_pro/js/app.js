@@ -27,6 +27,684 @@ function dpInfoDisplay(val) {
     return dpFormatAgo(n);
 }
 
+/* ---------------------------------------------------------------------------
+   Chat text formatting.
+
+   Messages are plain text, so they are escaped first and only then turned
+   into HTML. The inline syntax is the familiar Markdown one:
+   **bold**, *italic* or _italic_, __underline__, ~strike~ / ~~strike~~,
+   ||spoiler||, `inline code`, fenced ```lang code blocks```,
+   [text](http(s)://...), bare http(s) links, > quotes, **> expandable
+   quotes and - / 1. lists. The ++underline++ variant is accepted too.
+   Markers can be nested; a backslash escapes the next character.
+   The Telegram HTML subset is supported as well: <b>, <strong>, <i>, <em>,
+   <u>, <ins>, <s>, <strike>, <del>, <code>, <br>, <a href="..."> and
+   <span class="tg-spoiler"> / <tg-spoiler>.
+   --------------------------------------------------------------------------- */
+
+function dpEscapeHtml(value) {
+    return String(value === null || value === undefined ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function dpChatSafeUrl(url) {
+    const u = String(url || '').trim();
+    return /^(https?:\/\/|mailto:)/i.test(u) ? u : '';
+}
+
+function dpChatTr(key, fallback) {
+    try {
+        if (typeof window.__t === 'function') {
+            const v = window.__t(key);
+            if (v && v !== key) return v;
+        }
+    } catch (e) { }
+    return fallback;
+}
+
+const DP_CHAT_KEYWORDS = {
+    cpp: ('alignas alignof and and_eq asm auto bitand bitor bool break case catch char char16_t char32_t ' +
+        'class compl const constexpr const_cast continue decltype default delete do double dynamic_cast else enum ' +
+        'explicit export extern false float for friend goto if inline int long mutable namespace new noexcept not ' +
+        'not_eq nullptr operator or or_eq private protected public register reinterpret_cast return short signed ' +
+        'sizeof static static_assert static_cast struct switch template this thread_local throw true try typedef ' +
+        'typeid typename union unsigned using virtual void volatile wchar_t while override final').split(' '),
+    php: ('abstract and array as break callable case catch class clone const continue declare default do echo else ' +
+        'elseif empty enddeclare endfor endforeach endif endswitch endwhile eval exit extends final finally fn for ' +
+        'foreach function global goto if implements include include_once instanceof insteadof interface isset list ' +
+        'match namespace new or print private protected public readonly require require_once return static switch ' +
+        'throw trait try unset use var while xor yield true false null').split(' '),
+    shell: ('if then else elif fi for while until do done case esac function in select time coproc return exit local ' +
+        'export readonly declare unset shift source alias echo printf cd pwd read test sudo apt systemctl').split(' '),
+    js: ('async await break case catch class const continue debugger default delete do else export extends finally for ' +
+        'from function if import in instanceof let new of return static super switch this throw try typeof var void ' +
+        'while with yield true false null undefined').split(' '),
+    python: ('and as assert async await break class continue def del elif else except finally for from global if import ' +
+        'in is lambda nonlocal not or pass raise return try while with yield True False None self').split(' '),
+    sql: ('select from where insert into values update set delete create table alter drop index join inner left right ' +
+        'full outer on group by order having limit offset union all distinct as and or not null is in between like ' +
+        'exists case when then else end primary key foreign references default').split(' '),
+    json: ['true', 'false', 'null'],
+    css: [],
+    html: [],
+};
+
+function dpChatLangKind(lang) {
+    const l = String(lang || '').trim().toLowerCase();
+    if (/^(cpp|c\+\+|c|h|hpp|cc|objc)$/.test(l)) return 'cpp';
+    if (/^(php|phtml)$/.test(l)) return 'php';
+    if (/^(sh|bash|shell|zsh|fish|console|terminal|ps1|powershell)$/.test(l)) return 'shell';
+    if (/^(js|javascript|jsx|ts|typescript|tsx|json5)$/.test(l)) return 'js';
+    if (/^(py|python|py3)$/.test(l)) return 'python';
+    if (/^(sql|mysql|pgsql)$/.test(l)) return 'sql';
+    if (/^(json)$/.test(l)) return 'json';
+    if (/^(html|xml|svg|vue)$/.test(l)) return 'html';
+    if (/^(css|scss|sass|less)$/.test(l)) return 'css';
+    return '';
+}
+
+/*
+ * Syntax highlighting without external libraries. The code is split into
+ * comments, strings, numbers, variables and keywords, and every token is
+ * escaped before it is wrapped, so the result is always safe HTML.
+ */
+function dpHighlightCode(code, lang) {
+    const raw = String(code === null || code === undefined ? '' : code);
+    const kind = dpChatLangKind(lang);
+    if (!kind) return dpEscapeHtml(raw);
+
+    const token = (cls, text) => '<span class="chat-tok-' + cls + '">' + dpEscapeHtml(text) + '</span>';
+
+    let commentRe = '';
+    if (kind === 'cpp' || kind === 'js') commentRe = '\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/';
+    else if (kind === 'php') commentRe = '\\/\\/[^\\n]*|#[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/';
+    else if (kind === 'shell' || kind === 'python') commentRe = '#[^\\n]*';
+    else if (kind === 'sql') commentRe = '--[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/';
+    else if (kind === 'html') commentRe = '<!--[\\s\\S]*?-->';
+    else if (kind === 'css') commentRe = '\\/\\*[\\s\\S]*?\\*\\/';
+
+    const stringRe = '"(?:\\\\.|[^"\\\\\\n])*"|\'(?:\\\\.|[^\'\\\\\\n])*\'|`(?:\\\\.|[^`\\\\])*`';
+    const numberRe = '\\b\\d+(?:\\.\\d+)?\\b';
+    const varRe = (kind === 'php' || kind === 'shell' || kind === 'js') ? '\\$[A-Za-z_]\\w*' : '';
+    const keywords = DP_CHAT_KEYWORDS[kind] || [];
+    const kwRe = keywords.length ? '\\b(?:' + keywords.join('|') + ')\\b' : '';
+
+    const alternatives = [];
+    const kinds = [];
+    const add = (re, cls) => {
+        if (!re) return;
+        alternatives.push('(' + re + ')');
+        kinds.push(cls);
+    };
+    /* C/C++ preprocessor directives are not comments */
+    if (kind === 'cpp') add('^[ \\t]*#[ \\t]*[A-Za-z]+', 'p');
+    add(commentRe, 'c');
+    add(stringRe, 's');
+    add(numberRe, 'n');
+    add(varRe, 'v');
+    add(kwRe, 'k');
+
+    if (!alternatives.length) return dpEscapeHtml(raw);
+
+    let flags = kind === 'sql' ? 'gi' : 'g';
+    if (kind === 'cpp') flags += 'm';
+    const re = new RegExp(alternatives.join('|'), flags);
+    let out = '';
+    let last = 0;
+    let match;
+    while ((match = re.exec(raw)) !== null) {
+        if (match.index > last) out += dpEscapeHtml(raw.slice(last, match.index));
+        const groupIndex = match.slice(1).findIndex((v) => v !== undefined);
+        out += token(kinds[groupIndex] || 'n', match[0]);
+        last = match.index + match[0].length;
+        if (match[0] === '') re.lastIndex++; /* never loop on an empty match */
+    }
+    if (last < raw.length) out += dpEscapeHtml(raw.slice(last));
+    return out;
+}
+
+/* The inline syntax follows the familiar Markdown:
+   **bold**, *italic* / _italic_, __underline__, ~strike~ / ~~strike~~,
+   ||spoiler||, `code`, [text](url), plus the ++underline++ variant.
+   Markers can be nested. A backslash escapes the next character. */
+
+function dpInlineDelimiter(text, i) {
+    const ch = text[i];
+    let run = 1;
+    while (text[i + run] === ch) run++;
+
+    if (ch === '|') {
+        if (run < 2) return null;
+        return { run: 2, token: '||', open: '<span class="chat-spoiler" role="button" tabindex="0">', close: '</span>' };
+    }
+    if (ch === '+') {
+        if (run < 2) return null;
+        return { run: 2, token: '++', open: '<u>', close: '</u>' };
+    }
+    if (ch === '~') {
+        const r = run >= 2 ? 2 : 1;
+        return { run: r, token: ch.repeat(r), open: '<del>', close: '</del>' };
+    }
+    if (ch === '*') {
+        const r = run >= 3 ? 3 : (run === 2 ? 2 : 1);
+        return {
+            run: r,
+            token: ch.repeat(r),
+            open: r === 3 ? '<strong><em>' : (r === 2 ? '<strong>' : '<em>'),
+            close: r === 3 ? '</em></strong>' : (r === 2 ? '</strong>' : '</em>')
+        };
+    }
+    if (ch === '_') {
+        const r = run >= 3 ? 3 : (run === 2 ? 2 : 1);
+        return {
+            run: r,
+            token: ch.repeat(r),
+            open: r === 3 ? '<u><em>' : (r === 2 ? '<u>' : '<em>'),
+            close: r === 3 ? '</em></u>' : (r === 2 ? '</u>' : '</em>')
+        };
+    }
+    return null;
+}
+
+/* find a marker, ignoring escaped characters */
+function dpInlineFind(text, token, from) {
+    let i = from;
+    while (i < text.length) {
+        if (text[i] === '\\') { i += 2; continue; }
+        if (text.startsWith(token, i)) return i;
+        i++;
+    }
+    return -1;
+}
+
+function dpParseBareLink(text, i, stopToken) {
+    /* do not grab a link from the middle of a word, but allow it right after
+       an opening formatting marker such as * or __ */
+    if (i > 0 && !/[\s(*_~|+]/.test(text[i - 1])) return null;
+    const m = /^https?:\/\/[^\s<>"']+/.exec(text.slice(i));
+    if (!m) return null;
+    let raw = m[0];
+    /* inside bold/italic/underline stop before the closing marker, so the
+       marker is parsed by the caller instead of becoming part of the URL */
+    if (stopToken) {
+        const cut = dpInlineFind(raw, stopToken, 0);
+        if (cut > 0) raw = raw.slice(0, cut);
+    }
+    let url = raw.replace(/[.,!?;:]+$/, '');
+    let tail = raw.slice(url.length);
+    if (url.endsWith(')') && (url.match(/\(/g) || []).length < (url.match(/\)/g) || []).length) {
+        url = url.slice(0, -1);
+        tail = ')' + tail;
+    }
+    const safe = dpChatSafeUrl(url);
+    if (!safe) return null;
+    return {
+        html: '<a class="chat-link" href="' + dpEscapeHtml(safe) + '" target="_blank" rel="noopener noreferrer">' + dpEscapeHtml(url) + '</a>' + dpEscapeHtml(tail),
+        next: i + raw.length
+    };
+}
+
+function dpParseInlineLink(text, i, depth) {
+    if ((depth || 0) >= DP_CHAT_MAX_DEPTH) return null;
+    let j = i + 1;
+    let labelEnd = -1;
+    for (; j < text.length; j++) {
+        if (text[j] === '\\') { j++; continue; }
+        if (text[j] === ']') { labelEnd = j; break; }
+        if (text[j] === '\n') return null;
+    }
+    if (labelEnd < 0 || text[labelEnd + 1] !== '(') return null;
+
+    let k = labelEnd + 2;
+    let urlEnd = -1;
+    for (; k < text.length; k++) {
+        if (text[k] === '\\') { k++; continue; }
+        if (text[k] === ')') { urlEnd = k; break; }
+        if (text[k] === '\n') return null;
+    }
+    if (urlEnd < 0) return null;
+
+    const labelRaw = text.slice(i + 1, labelEnd);
+    const urlRaw = text.slice(labelEnd + 2, urlEnd).replace(/\\([)\\])/g, '$1');
+    const safe = dpChatSafeUrl(urlRaw);
+    if (!safe) return null;
+    return {
+        html: '<a class="chat-link" href="' + dpEscapeHtml(safe) + '" target="_blank" rel="noopener noreferrer">' + dpParseInline(labelRaw, null, null, 0, (depth || 0) + 1).html + '</a>',
+        next: urlEnd + 1
+    };
+}
+
+function dpFormatChatInline(raw) {
+    return dpParseInline(String(raw === null || raw === undefined ? '' : raw), null).html;
+}
+
+/* Text markers that touch a word (snake_case, 2*3*4) should stay literal,
+   so a single-character marker only opens/closes on word boundaries. */
+const DP_CHAT_MAX_DEPTH = 32;
+
+function dpIsWordChar(ch) {
+    return !!ch && /[0-9A-Za-z_\u0400-\u04FF]/.test(ch);
+}
+
+function dpInlineSingleStop(d) {
+    if (!d || d.run !== 1) return null;
+    return (text, i) => {
+        if (i > 0 && /\s/.test(text[i - 1])) return false;
+        const after = text[i + d.run];
+        if (dpIsWordChar(after)) return false;
+        return true;
+    };
+}
+
+/* Telegram also accepts an HTML-style subset. Only the tags below are
+   recognized; everything else stays escaped text, so no raw HTML leaks. */
+const DP_CHAT_HTML_TAGS = {
+    b: { open: '<strong>', close: '</strong>' },
+    strong: { open: '<strong>', close: '</strong>' },
+    i: { open: '<em>', close: '</em>' },
+    em: { open: '<em>', close: '</em>' },
+    u: { open: '<u>', close: '</u>' },
+    ins: { open: '<u>', close: '</u>' },
+    s: { open: '<del>', close: '</del>' },
+    strike: { open: '<del>', close: '</del>' },
+    del: { open: '<del>', close: '</del>' },
+    code: { open: '<code class="chat-inline-code">', close: '</code>', literal: true },
+    'tg-spoiler': { open: '<span class="chat-spoiler" role="button" tabindex="0">', close: '</span>' }
+};
+
+function dpFindHtmlClose(text, tag, from) {
+    const re = new RegExp('<\\s*(\\/)?\\s*' + tag + '(?:\\s[^<>]*)?\\s*>', 'gi');
+    let depth = 1;
+    re.lastIndex = from;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+        if (m[1]) {
+            depth--;
+            if (depth === 0) return { start: m.index, end: m.index + m[0].length };
+        } else {
+            depth++;
+        }
+    }
+    return null;
+}
+
+function dpHtmlAttr(attrs, name) {
+    const re = new RegExp('\\b' + name + '\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s>]+))', 'i');
+    const m = re.exec(attrs || '');
+    if (!m) return '';
+    return (m[1] || m[2] || m[3] || '').replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'");
+}
+
+/* Entities are decoded only inside recognized HTML tags, like Telegram does. */
+function dpHtmlUnescape(value) {
+    return String(value === null || value === undefined ? '' : value)
+        .replace(/&#x([0-9a-f]+);/gi, (m, n) => {
+            const code = parseInt(n, 16);
+            return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+        })
+        .replace(/&#(\d+);/g, (m, n) => {
+            const code = parseInt(n, 10);
+            return code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : m;
+        })
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&quot;/gi, '"')
+        .replace(/&apos;/gi, "'")
+        .replace(/&amp;/gi, '&');
+}
+
+function dpParseInlineHtml(text, i, depth) {
+    if ((depth || 0) >= DP_CHAT_MAX_DEPTH) return null;
+
+    const br = /^<br\s*\/?>/i.exec(text.slice(i));
+    if (br) return { html: '<br>', next: i + br[0].length };
+
+    const m = /^<([a-zA-Z][\w-]*)((?:\s[^<>]*)?)\s*>/.exec(text.slice(i));
+    if (!m) return null;
+
+    const tag = m[1].toLowerCase();
+    const attrs = m[2] || '';
+    const innerStart = i + m[0].length;
+
+    if (tag === 'a') {
+        const href = dpChatSafeUrl(dpHtmlAttr(attrs, 'href'));
+        if (!href) return null;
+        const close = dpFindHtmlClose(text, 'a', innerStart);
+        if (!close) return null;
+        const label = dpHtmlUnescape(text.slice(innerStart, close.start));
+        return {
+            html: '<a class="chat-link" href="' + dpEscapeHtml(href) + '" target="_blank" rel="noopener noreferrer">' +
+                dpParseInline(label, null, null, 0, (depth || 0) + 1).html + '</a>',
+            next: close.end
+        };
+    }
+
+    if (tag === 'span') {
+        const cls = dpHtmlAttr(attrs, 'class');
+        if (!/(^|\s)tg-spoiler(\s|$)/i.test(cls)) return null;
+        const close = dpFindHtmlClose(text, 'span', innerStart);
+        if (!close) return null;
+        const inner = dpHtmlUnescape(text.slice(innerStart, close.start));
+        return {
+            html: '<span class="chat-spoiler" role="button" tabindex="0">' +
+                dpParseInline(inner, null, null, 0, (depth || 0) + 1).html + '</span>',
+            next: close.end
+        };
+    }
+
+    const def = DP_CHAT_HTML_TAGS[tag];
+    if (!def) return null;
+    const close = dpFindHtmlClose(text, tag, innerStart);
+    if (!close) return null;
+    const inner = dpHtmlUnescape(text.slice(innerStart, close.start));
+    const body = def.literal ? dpEscapeHtml(inner) : dpParseInline(inner, null, null, 0, (depth || 0) + 1).html;
+    return { html: def.open + body + def.close, next: close.end };
+}
+
+function dpParseInline(text, stopToken, stopCheck, from, depth) {
+    let out = '';
+    let i = from || 0;
+    const level = depth || 0;
+    while (i < text.length) {
+        if (stopToken && text.startsWith(stopToken, i) && (!stopCheck || stopCheck(text, i))) {
+            return { html: out, next: i + stopToken.length, closed: true };
+        }
+        const ch = text[i];
+
+        /* a backslash always escapes the next character */
+        if (ch === '\\' && i + 1 < text.length) {
+            out += dpEscapeHtml(text[i + 1]);
+            i += 2;
+            continue;
+        }
+
+        /* inline code is taken literally */
+        if (ch === '`') {
+            const end = dpInlineFind(text, '`', i + 1);
+            if (end >= 0) {
+                const code = text.slice(i + 1, end).replace(/\\([`\\])/g, '$1');
+                out += '<code class="chat-inline-code">' + dpEscapeHtml(code) + '</code>';
+                i = end + 1;
+                continue;
+            }
+        }
+
+        if (ch === '[') {
+            const link = dpParseInlineLink(text, i, level);
+            if (link) { out += link.html; i = link.next; continue; }
+        }
+
+        if (ch === 'h') {
+            const link = dpParseBareLink(text, i, stopToken);
+            if (link) { out += link.html; i = link.next; continue; }
+        }
+
+        if (ch === '<') {
+            const html = dpParseInlineHtml(text, i, level);
+            if (html) { out += html.html; i = html.next; continue; }
+        }
+
+        if (level < DP_CHAT_MAX_DEPTH && (ch === '*' || ch === '_' || ch === '~' || ch === '|' || ch === '+')) {
+            const d = dpInlineDelimiter(text, i);
+            const glued = d && d.run === 1 && i > 0 && dpIsWordChar(text[i - 1]);
+            /* an opener must be followed by content, not by a space */
+            if (d && !glued && text[i + d.run] && !/\s/.test(text[i + d.run])) {
+                const inner = dpParseInline(text, d.token, dpInlineSingleStop(d), i + d.run, level + 1);
+                if (inner.closed) {
+                    out += d.open + inner.html + d.close;
+                    i = inner.next;
+                    continue;
+                }
+            }
+        }
+
+        out += dpEscapeHtml(ch);
+        i++;
+    }
+    return { html: out, next: i, closed: false };
+}
+
+function dpChatCodeBlock(code, lang) {
+    const label = String(lang || '').trim() || 'code';
+    const copyTitle = dpEscapeHtml(dpChatTr('widget_editor_copy', 'Copy'));
+    return '<div class="chat-code">'
+        + '<div class="chat-code__head">'
+        + '<span class="chat-code__lang">' + dpEscapeHtml(label) + '</span>'
+        + '<button type="button" class="chat-code__copy" title="' + copyTitle + '" aria-label="' + copyTitle + '"><i class="fas fa-copy"></i></button>'
+        + '</div>'
+        + '<pre class="chat-code__pre"><code class="chat-code__code">' + dpHighlightCode(code, lang) + '</code></pre>'
+        + '</div>';
+}
+
+function dpChatQuote(content, expandable) {
+    const attrs = expandable
+        ? ' class="chat-quote chat-quote--expandable" role="button" tabindex="0"'
+        : ' class="chat-quote"';
+    return '<blockquote' + attrs + '>' +
+        dpFormatChatInline(content).replace(/\n/g, '<br>') +
+        '</blockquote>';
+}
+
+/* Collect a block-level HTML tag such as <pre> or <blockquote> that starts
+   on its own line and ends either on the same line or on a later one. */
+function dpCollectHtmlBlock(lines, i, tag) {
+    const startRe = new RegExp('^\\s*<' + tag + '(\\s[^<>]*)?>', 'i');
+    const endRe = new RegExp('<\\s*/\\s*' + tag + '\\s*>', 'i');
+    const first = startRe.exec(lines[i]);
+    if (!first) return null;
+
+    const attrs = first[1] || '';
+    const rest = lines[i].slice(first[0].length);
+    const same = endRe.exec(rest);
+    if (same) return { attrs, body: rest.slice(0, same.index), next: i + 1 };
+
+    const buf = [rest];
+    let j = i + 1;
+    while (j < lines.length) {
+        const end = endRe.exec(lines[j]);
+        if (end) {
+            buf.push(lines[j].slice(0, end.index));
+            return { attrs, body: buf.join('\n'), next: j + 1 };
+        }
+        buf.push(lines[j]);
+        j++;
+    }
+    return null;
+}
+
+function dpFormatChat(text) {
+    const src = String(text === null || text === undefined ? '' : text).replace(/\r\n?/g, '\n');
+    if (!src.trim()) return '';
+
+    const lines = src.split('\n');
+    const out = [];
+    const isFence = (line) => /^\s*```/.test(line);
+    /* Telegram expandable blockquote starts with **>, a plain one with > */
+    const isExpandableQuote = (line) => /^\s*\*\*>/.test(line);
+    const isQuote = (line) => isExpandableQuote(line) || /^\s*>/.test(line);
+    const stripQuote = (line) => line.replace(/^\s*(?:\*\*>|>)\s?/, '');
+    const listMatch = (line) => line.match(/^\s*([-*+]|\d+[.)])\s+(.*)$/);
+
+    let i = 0;
+    while (i < lines.length) {
+        const line = lines[i];
+
+        /* fenced code block */
+        if (isFence(line)) {
+            const lang = (line.match(/^\s*```+\s*([^\s`]*)/) || [])[1] || '';
+            const buf = [];
+            i++;
+            while (i < lines.length && !isFence(lines[i])) {
+                buf.push(lines[i]);
+                i++;
+            }
+            if (i < lines.length) i++; /* closing fence */
+            out.push(dpChatCodeBlock(buf.join('\n'), lang));
+            continue;
+        }
+
+        if (!line.trim()) { i++; continue; }
+
+        /* HTML-style <pre> block, optionally with <code class="language-x"> */
+        const pre = dpCollectHtmlBlock(lines, i, 'pre');
+        if (pre) {
+            let body = pre.body;
+            let lang = '';
+            const codeWrap = /^\s*<code(\s[^<>]*)?>([\s\S]*)<\/code>\s*$/i.exec(body);
+            if (codeWrap) {
+                const cls = dpHtmlAttr(codeWrap[1] || '', 'class');
+                const lm = /language-([^\s;]+)/i.exec(cls);
+                lang = lm ? lm[1] : '';
+                body = codeWrap[2];
+            }
+            out.push(dpChatCodeBlock(dpHtmlUnescape(body.replace(/^\n+|\n+$/g, '')), lang));
+            i = pre.next;
+            continue;
+        }
+
+        /* HTML-style <blockquote> and <blockquote expandable> */
+        const htmlQuote = dpCollectHtmlBlock(lines, i, 'blockquote');
+        if (htmlQuote) {
+            const expandable = /\bexpandable\b/i.test(htmlQuote.attrs);
+            out.push(dpChatQuote(dpHtmlUnescape(htmlQuote.body.replace(/^\n+|\n+$/g, '')), expandable));
+            i = htmlQuote.next;
+            continue;
+        }
+
+        /* quote, including the expandable **> form */
+        if (isQuote(line)) {
+            const expandable = isExpandableQuote(line);
+            const buf = [];
+            while (i < lines.length && isQuote(lines[i])) {
+                buf.push(stripQuote(lines[i]));
+                i++;
+            }
+            out.push(dpChatQuote(buf.join('\n'), expandable));
+            continue;
+        }
+
+        /* list */
+        const first = listMatch(line);
+        if (first) {
+            const ordered = /^\d/.test(first[1]);
+            const items = [];
+            while (i < lines.length) {
+                const m = listMatch(lines[i]);
+                if (!m || /^\d/.test(m[1]) !== ordered) break;
+                items.push('<li>' + dpFormatChatInline(m[2]) + '</li>');
+                i++;
+            }
+            const tag = ordered ? 'ol' : 'ul';
+            out.push('<' + tag + ' class="chat-list">' + items.join('') + '</' + tag + '>');
+            continue;
+        }
+
+        /* paragraph */
+        const buf = [];
+        while (i < lines.length && lines[i].trim() && !isFence(lines[i]) && !isQuote(lines[i]) && !listMatch(lines[i])) {
+            buf.push(lines[i]);
+            i++;
+        }
+        out.push('<p class="chat-p">' + dpFormatChatInline(buf.join('\n')).replace(/\n/g, '<br>') + '</p>');
+    }
+    return out.join('');
+}
+
+function dpChatCopyFallback(value) {
+    return new Promise((resolve, reject) => {
+        try {
+            const ta = document.createElement('textarea');
+            ta.value = value;
+            ta.setAttribute('readonly', '');
+            ta.style.position = 'fixed';
+            ta.style.top = '-1000px';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            const ok = document.execCommand('copy');
+            document.body.removeChild(ta);
+            ok ? resolve() : reject(new Error('copy failed'));
+        } catch (e) { reject(e); }
+    });
+}
+
+function dpChatCopy(text) {
+    const value = String(text === null || text === undefined ? '' : text);
+    try {
+        if (navigator.clipboard && window.isSecureContext && navigator.clipboard.writeText) {
+            /* the browser may still reject (permissions, focus): fall back to the
+               old selection based copy so the button always does something */
+            return navigator.clipboard.writeText(value).catch(() => dpChatCopyFallback(value));
+        }
+    } catch (e) { }
+    return dpChatCopyFallback(value);
+}
+
+/* one delegated handler serves every chat surface: code copy and spoiler reveal */
+if (typeof document !== 'undefined' && !document.__dpChatHandler) {
+    document.__dpChatHandler = true;
+    document.addEventListener('click', (ev) => {
+        const target = ev.target;
+        if (!target || !target.closest) return;
+
+        const copyBtn = target.closest('.chat-code__copy');
+        if (copyBtn) {
+            ev.preventDefault();
+            const box = copyBtn.closest('.chat-code');
+            const codeEl = box ? box.querySelector('code') : null;
+            const code = codeEl ? codeEl.textContent : '';
+            dpChatCopy(code).then(() => {
+                const old = copyBtn.innerHTML;
+                copyBtn.innerHTML = '<i class="fas fa-check"></i>';
+                copyBtn.classList.add('chat-code__copy--done');
+                setTimeout(() => {
+                    copyBtn.innerHTML = old;
+                    copyBtn.classList.remove('chat-code__copy--done');
+                }, 1400);
+            }).catch(() => { });
+            return;
+        }
+
+        const spoiler = target.closest('.chat-spoiler');
+        if (spoiler) {
+            spoiler.classList.toggle('chat-spoiler--show');
+            return;
+        }
+
+        const expandableQuote = target.closest('.chat-quote--expandable');
+        if (expandableQuote) {
+            expandableQuote.classList.toggle('chat-quote--open');
+        }
+    });
+
+    document.addEventListener('keydown', (ev) => {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        const target = ev.target;
+        if (!target || !target.closest) return;
+
+        const expandableQuote = target.closest('.chat-quote--expandable');
+        if (expandableQuote) {
+            ev.preventDefault();
+            expandableQuote.classList.toggle('chat-quote--open');
+            return;
+        }
+
+        const spoiler = target.closest('.chat-spoiler');
+        if (spoiler) {
+            ev.preventDefault();
+            spoiler.classList.toggle('chat-spoiler--show');
+        }
+    });
+}
+
+window.dpFormatChat = dpFormatChat;
+window.dpHighlightCode = dpHighlightCode;
+window.dpEscapeHtml = dpEscapeHtml;
+
 window.__dpWsCache = {};
 
 /* общий клиентский лог виджетов: строки копятся и пакетом уходят в cmLog-эндпоинт
@@ -6173,6 +6851,7 @@ onMounted(() => {
             isAdmin, toggleEditMode, wsConnected, wsTooltip, wsStatus, wsPulse, wsPress, wsBytesSent, wsBytesReceived, wsRev, user, userMenuOpen, sidebarMini, toggleSidebar, expandedGroups, childPanels, toggleGroup, forceRefresh, formatBytes, navInfoText, navInfoKind, navInfoIcon, navInfoImage, navInfoImgError,
             showNotifications, notifications, unreadCount, checkNotifications, markNotificationsRead, notifAvatarUrl, notifAvatarFallback,
             chatOpen, chatMessages, chatText, chatLoading, chatThinking, chatMessageIsMine, chatAvatar, chatAvatarError, loadChat, sendChat, sendChatText, toggleChat, formatTime, chatSurfaceMount, chatSurfaceUnmount, chatSurfaceVisible,
+            chatFormat: dpFormatChat,
             widgetList, widgetUsage, exportWidgetZip, setWidgetEnabled, copyWidgetDef, deleteWidgetDef, pickWidgetZip, widgetName,
             widgetDefMouseDown, widgetDefMouseMove, widgetDefMouseUp, dragWidgetDefId, dragWidgetDefOverId,
             t
