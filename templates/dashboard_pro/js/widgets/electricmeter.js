@@ -294,22 +294,19 @@ const ElectricMeterWidget = {
                 }
                 const totalCfg = this.cfgPair('object_power', 'property_power');
                 const totalValue = totalCfg ? this.readValue(this.widget.object_power, this.widget.property_power) : undefined;
-                /* Если общая мощность не отдаётся (пусто или 0), а фазы есть —
-                   считаем текущую как сумму L1+L2+L3, чтобы экран не показывал 0. */
+                /* Общая мощность для 3 фаз = сумма фаз. Если фазы настроены и по ним
+                   уже есть значения, показываем сумму - это и есть общая мощность.
+                   Отдельное поле "общая мощность" используем только когда фаз нет
+                   (однофазный счётчик или фазы не настроены). */
                 const phaseSum = phaseRows.reduce((sum, r) => {
                     const n = Number(r.value);
                     return sum + (Number.isFinite(n) ? n : 0);
                 }, 0);
-                const phaseHasPower = phaseRows.some(r => {
-                    const n = Number(r.value);
-                    return Number.isFinite(n) && Math.abs(n) > 0.000001;
-                });
-                const totalNum = Number(totalValue);
-                const totalEmpty = !Number.isFinite(totalNum) || Math.abs(totalNum) < 0.000001;
-                const currentValue = (totalEmpty && phaseHasPower) ? phaseSum : totalValue;
+                const phaseHasValue = phaseRows.some(r => Number.isFinite(Number(r.value)));
+                const currentValue = phaseHasValue ? phaseSum : totalValue;
                 if (phaseRows.length) {
-                    /* Текущая мощность — крупным числом, как остальные показания;
-                       мощности фаз — компактной строкой под ним. */
+                    /* Общая мощность - крупным числом, над деталями фаз;
+                       мощность фаз - компактными рядами под ней. */
                     list.push({
                         key: 'power', label: this.t('em_power'), type: 'power',
                         value: currentValue,
